@@ -33,4 +33,4 @@ tags: [写作, 结构]
 
 ## 校验发生在构建之前
 
-`npm run validate:content` 会检查必填字段、重复的 `translationKey`、重复的文章地址、不存在的专栏，以及影像资源是否真的在 `public/` 里。schema 不通过时，`npm run check` 也会失败。
+`npm run validate:content` 会检查必填字段、重复的 `translationKey`、重复的文章地址、不存在的专栏，以及项目封面、研究关联和影像资源是否有效。schema 不通过时，`npm run check` 也会失败。

@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#191918"/><path d="M0 0h600v315H0zM600 315h600v315H600z" fill="#b0472e" opacity=".9"/><text x="80" y="540" fill="#f6f5f0" font-family="Georgia,serif" font-size="72">Fourfold</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#f8f9f8"/>
+  <rect x="28" y="28" width="1144" height="574" rx="14" stroke="#d6deda" stroke-width="2"/>
+  <path d="M96 472C260 468 320 356 492 332C652 310 734 196 908 172C988 161 1054 174 1110 198" stroke="#d6deda" stroke-width="2"/>
+  <path d="M96 472C260 468 320 356 492 332C652 310 734 196 908 172" stroke="#0f7b5f" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="96" cy="472" r="7" fill="#0f7b5f"/>
+  <circle cx="492" cy="332" r="8" fill="#f8f9f8" stroke="#0f7b5f" stroke-width="3"/>
+  <circle cx="908" cy="172" r="9" fill="#0f7b5f"/>
+  <circle cx="1110" cy="198" r="6" fill="#d6deda"/>
+  <g transform="translate(96 96)">
+    <rect width="64" height="64" rx="12" fill="#f8f9f8" stroke="#d6deda" stroke-width="2"/>
+    <rect x="12" y="12" width="40" height="40" rx="5" stroke="#1b211e" stroke-width="2.5"/>
+    <path d="M32 12v40M12 32h40" stroke="#1b211e" stroke-width="2.5"/>
+    <circle cx="42" cy="22" r="4.5" fill="#0f7b5f"/>
+  </g>
+  <text x="96" y="344" fill="#1b211e" font-family="Georgia, 'Times New Roman', serif" font-size="84" font-weight="600" letter-spacing="-1.5">Fourfold</text>
+  <text x="98" y="402" fill="#0f7b5f" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="28" font-weight="500">A Quiet Publication · Static-First Astro Theme</text>
+</svg>

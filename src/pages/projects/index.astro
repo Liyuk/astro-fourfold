@@ -27,7 +27,7 @@ const statusFilters = statusOrder
   }))
   .filter((item) => item.count > 0);
 
-const pageTitle = (locale as string) === 'en' ? `Projects · ${site.shortName}` : `项目 · ${site.shortName}`;
+const pageTitle = (locale as string) === 'en' ? `Projects · ${site.name}` : `项目 · ${site.name}`;
 ---
 <BaseLayout title={pageTitle} description={t.projects.description}>
   <header class="page-heading shell">

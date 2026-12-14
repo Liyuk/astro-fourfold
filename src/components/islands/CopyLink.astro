@@ -23,30 +23,7 @@ const { url, class: className } = Astro.props;
   <span data-copy-label>{t.copyLink}</span>
 </button>
 <script>
-  async function copyTextWithFallback(value: string): Promise<void> {
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(value);
-        return;
-      } catch {
-        // Fall back to execCommand when Clipboard API is blocked.
-      }
-    }
-    const textarea = document.createElement('textarea');
-    textarea.value = value;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.top = '-9999px';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const ok = document.execCommand('copy');
-    textarea.remove();
-    if (!ok) {
-      throw new Error('Clipboard copy failed');
-    }
-  }
+  import { copyText } from '../../lib/clipboard';
 
   document.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((button) => {
     if (button.dataset.copyBound === 'true') return;
@@ -63,7 +40,7 @@ const { url, class: className } = Astro.props;
       const live = document.getElementById('ux-live');
 
       try {
-        await copyTextWithFallback(url);
+        await copyText(url);
         if (label) label.textContent = copiedText;
         button.classList.add('is-copied');
         if (live) live.textContent = copiedText;

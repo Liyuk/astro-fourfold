@@ -11,7 +11,7 @@ const t = ui[locale];
 const entries = (await getPublishedCollection('photos')).sort(
   (a, b) => a.data.order - b.data.order,
 );
-const pageTitle = (locale as string) === 'en' ? `Photos · ${site.shortName}` : `影像 · ${site.shortName}`;
+const pageTitle = (locale as string) === 'en' ? `Photos · ${site.name}` : `影像 · ${site.name}`;
 ---
 <BaseLayout title={pageTitle} description={t.photos.description}>
   <header class="page-heading shell">

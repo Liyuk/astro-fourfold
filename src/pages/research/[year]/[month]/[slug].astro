@@ -82,7 +82,7 @@ const structuredData = {
   mainEntityOfPage: canonicalUrl,
 };
 
-const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortName}`;
+const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.name}`;
 ---
 <BaseLayout
   title={pageTitle}
@@ -241,30 +241,7 @@ const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortNam
 </BaseLayout>
 
 <script>
-  async function copyCiteWithFallback(value: string): Promise<void> {
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(value);
-        return;
-      } catch {
-        // Fall back to execCommand when Clipboard API is unavailable.
-      }
-    }
-    const textarea = document.createElement('textarea');
-    textarea.value = value;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.top = '-9999px';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const ok = document.execCommand('copy');
-    textarea.remove();
-    if (!ok) {
-      throw new Error('Clipboard copy failed');
-    }
-  }
+  import { copyText } from '../../../../lib/clipboard';
 
   document.querySelectorAll<HTMLButtonElement>('[data-cite-copy]').forEach((button) => {
     if (button.dataset.citeBound === 'true') return;
@@ -282,7 +259,7 @@ const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortNam
       const live = document.getElementById('ux-live');
 
       try {
-        await copyCiteWithFallback(value);
+        await copyText(value);
         if (label) label.textContent = copiedText;
         button.classList.add('is-copied');
         if (live) live.textContent = copiedText;

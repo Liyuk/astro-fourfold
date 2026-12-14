@@ -53,7 +53,7 @@ const pairedResearch = (entry.data.relatedResearch ?? [])
 
 const canonicalUrl = entry.data.canonical ?? new URL(Astro.url.pathname, site.url).toString();
 const ogImage = entry.data.ogImage ?? entry.data.hero?.src;
-const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortName}`;
+const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.name}`;
 ---
 <BaseLayout
   title={pageTitle}

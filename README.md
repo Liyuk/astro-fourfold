@@ -304,7 +304,7 @@ src/
 
 - 在线演示：<https://liyuk.github.io/astro-fourfold/>（经典配色：<https://liyuk.github.io/astro-fourfold/?palette=classic>）
 - GitHub 仓库：<https://github.com/Liyuk/astro-fourfold>
-- 首个归档版本：<https://github.com/Liyuk/astro-fourfold/releases/tag/v0.1.0>
+- [变更日志](CHANGELOG.md) · 版本发布：<https://github.com/Liyuk/astro-fourfold/releases>（首个归档版本：<https://github.com/Liyuk/astro-fourfold/releases/tag/v0.1.0>）
 - GitHub Discussions 介绍帖：<https://github.com/Liyuk/astro-fourfold/discussions/1>
 - Astro Showcase 提交评论：<https://github.com/withastro/roadmap/discussions/521#discussioncomment-18099696>
 - Astro Theme Portal：<https://portal.astro.build/>

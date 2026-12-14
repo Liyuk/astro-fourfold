@@ -109,6 +109,17 @@ export function collectContentIssues(targetRoot = root) {
   }
 
   const projectSlugs = new Set(entries.get('projects').filter((entry) => !isDraft(entry)).map((entry) => entrySlug(entry)));
+  for (const entry of entries.get('projects')) {
+    if (isDraft(entry)) continue;
+    const parent = entry.data.parentProject;
+    if (parent === undefined || parent === '') continue;
+    const rel = path.relative(targetRoot, entry.file);
+    if (parent === entrySlug(entry)) {
+      errors.push(`${rel}: parentProject cannot reference itself`);
+    } else if (typeof parent !== 'string' || !projectSlugs.has(parent)) {
+      errors.push(`${rel}: unknown parentProject "${parent}"`);
+    }
+  }
   for (const entry of entries.get('research')) {
     if (isDraft(entry) || !Array.isArray(entry.data.relatedProjects)) continue;
     for (const slug of entry.data.relatedProjects) {
@@ -143,15 +154,19 @@ export function collectContentIssues(targetRoot = root) {
 
   const tagPaths = new Map();
   const tagSlug = (tag) => tag.toLowerCase().trim().replace(/[\\/?#%]+/g, '-').replace(/\s+/g, '-');
-  for (const entry of entries.get('writing')) {
-    if (isDraft(entry)) continue;
-    const tags = Array.isArray(entry.data.tags) ? entry.data.tags : [];
-    for (const tag of tags) {
-      if (typeof tag !== 'string') continue;
-      const slug = tagSlug(tag);
-      const previous = tagPaths.get(slug);
-      if (previous && previous !== tag) errors.push(`${path.relative(targetRoot, entry.file)}: tags "${previous}" and "${tag}" share slug ${slug}`);
-      tagPaths.set(slug, tag);
+  for (const collection of ['writing', 'projects', 'research']) {
+    for (const entry of entries.get(collection)) {
+      if (isDraft(entry)) continue;
+      const tags = Array.isArray(entry.data.tags) ? entry.data.tags : [];
+      for (const tag of tags) {
+        if (typeof tag !== 'string') continue;
+        const slug = tagSlug(tag);
+        const previous = tagPaths.get(slug);
+        if (previous && previous !== tag) {
+          errors.push(`${path.relative(targetRoot, entry.file)}: tags "${previous}" and "${tag}" share slug ${slug}`);
+        }
+        tagPaths.set(slug, tag);
+      }
     }
   }
 

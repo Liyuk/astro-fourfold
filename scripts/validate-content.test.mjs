@@ -163,5 +163,111 @@ describe('content validation rules', () => {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   });
+
+  it('validates parentProject references and cross-collection tag slug collisions', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'fourfold-validate-parent-tags-'));
+    try {
+      for (const dir of [
+        'src/content/writing',
+        'src/content/columns',
+        'src/content/projects',
+        'src/content/research',
+        'src/content/photos',
+        'src/content/links',
+      ]) {
+        fs.mkdirSync(path.join(tempRoot, dir), { recursive: true });
+      }
+
+      fs.writeFileSync(
+        path.join(tempRoot, 'src/content/writing/post.md'),
+        [
+          '---',
+          'title: "Post"',
+          'description: "Writing entry"',
+          'locale: en',
+          'publishedAt: 2026-01-01',
+          'tags: ["Static Site"]',
+          'draft: false',
+          '---',
+          'Body',
+        ].join('\n'),
+      );
+
+      fs.writeFileSync(
+        path.join(tempRoot, 'src/content/projects/parent.md'),
+        [
+          '---',
+          'title: "Parent"',
+          'description: "Parent project"',
+          'locale: en',
+          'publishedAt: 2026-01-01',
+          'status: active',
+          'draft: false',
+          '---',
+          'Body',
+        ].join('\n'),
+      );
+
+      fs.writeFileSync(
+        path.join(tempRoot, 'src/content/projects/child-valid.md'),
+        [
+          '---',
+          'title: "Child Valid"',
+          'description: "Valid child project"',
+          'locale: en',
+          'publishedAt: 2026-01-02',
+          'status: active',
+          'parentProject: parent',
+          'tags: ["static-site"]',
+          'draft: false',
+          '---',
+          'Body',
+        ].join('\n'),
+      );
+
+      fs.writeFileSync(
+        path.join(tempRoot, 'src/content/projects/child-self.md'),
+        [
+          '---',
+          'title: "Child Self"',
+          'description: "Self-referencing project"',
+          'locale: en',
+          'publishedAt: 2026-01-03',
+          'status: active',
+          'parentProject: child-self',
+          'draft: false',
+          '---',
+          'Body',
+        ].join('\n'),
+      );
+
+      fs.writeFileSync(
+        path.join(tempRoot, 'src/content/projects/child-unknown.md'),
+        [
+          '---',
+          'title: "Child Unknown"',
+          'description: "Unknown parent project"',
+          'locale: en',
+          'publishedAt: 2026-01-04',
+          'status: active',
+          'parentProject: missing-parent',
+          'draft: false',
+          '---',
+          'Body',
+        ].join('\n'),
+      );
+
+      const { errors } = collectContentIssues(tempRoot);
+      assert.equal(errors.some((e) => e.includes('child-valid.md') && e.includes('parentProject')), false);
+      assert.ok(errors.some((e) => e.includes('child-self.md: parentProject cannot reference itself')));
+      assert.ok(errors.some((e) => e.includes('child-unknown.md: unknown parentProject "missing-parent"')));
+      assert.ok(
+        errors.some((e) => e.includes('tags "Static Site" and "static-site" share slug static-site')),
+      );
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });
+
 
