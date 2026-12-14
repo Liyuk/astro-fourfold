@@ -2,8 +2,12 @@ const siteOrigin = (import.meta.env.SITE_URL ?? 'https://example.org').replace(/
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const siteUrl = `${siteOrigin}${basePath}`;
 
+export type ThemePalette = 'editorial' | 'classic';
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 export const site = {
   name: 'A Quiet Publication',
+  shortName: 'Fourfold',
   title: 'A Quiet Publication · 静态个人出版物模板',
   description: '写作、专栏、项目、研究与影像放在同一套静态档案里。这是 Fourfold 的示例站点。',
   url: siteUrl,
@@ -16,6 +20,10 @@ export const site = {
   locales: ['zh-cn', 'en'] as const,
   writingPageSize: 8,
   tagIndexThreshold: 1,
+  theme: {
+    defaultPalette: 'editorial' as ThemePalette,
+    defaultMode: 'system' as ThemeMode,
+  },
   license: {
     name: 'CC BY-NC-SA 4.0',
     url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
@@ -27,6 +35,7 @@ export const site = {
     search: true,
     favorites: true,
     theme: true,
+    paletteSwitch: true,
     rss: true,
     share: true,
     tips: false,

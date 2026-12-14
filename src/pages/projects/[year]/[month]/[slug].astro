@@ -1,11 +1,352 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
-import { getPublishedCollection } from '../../../../lib/content';
+import ReadingProgress from '../../../../components/blog/ReadingProgress.astro';
+import TableOfContents from '../../../../components/blog/TableOfContents.astro';
 import TagList from '../../../../components/blog/TagList.astro';
 import Icon from '../../../../components/chrome/Icon.astro';
-export async function getStaticPaths(){ const entries=await getPublishedCollection('projects'); return entries.map((entry)=>{const d=entry.data.publishedAt;return {params:{year:String(d.getFullYear()),month:String(d.getMonth()+1).padStart(2,'0'),slug:entry.id.replace(/^.*\//,'').replace(/\.(md|mdx)$/,'')},props:{entry}}}); }
-const {entry}=Astro.props; const {Content}=await render(entry);
+import DiagramLightbox from '../../../../components/islands/DiagramLightbox.astro';
+import ShareRow from '../../../../components/islands/ShareRow.astro';
+import { ui } from '../../../../data/i18n';
+import { site } from '../../../../data/site';
+import {
+  byDate,
+  formatIsoDate,
+  getPublishedCollection,
+  projectPath,
+  researchPath,
+  slugFromId,
+} from '../../../../lib/content';
+import { getWebsiteLabel } from '../../../../lib/project-meta';
+import { formatVersionLabel } from '../../../../lib/research-meta';
+import { assetPath } from '../../../../lib/urls';
+
+export async function getStaticPaths() {
+  const entries = await getPublishedCollection('projects');
+  return entries.map((entry) => {
+    const d = entry.data.publishedAt;
+    return {
+      params: {
+        year: String(d.getUTCFullYear()),
+        month: String(d.getUTCMonth() + 1).padStart(2, '0'),
+        slug: slugFromId(entry.id),
+      },
+      props: { entry },
+    };
+  });
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const t = ui[site.locale];
+
+const allProjects = byDate(await getPublishedCollection('projects'));
+const index = allProjects.findIndex((item) => item.id === entry.id);
+const previous = index >= 0 ? allProjects[index + 1] : undefined;
+const next = index > 0 ? allProjects[index - 1] : undefined;
+
+const allResearch = await getPublishedCollection('research');
+const researchBySlug = new Map(allResearch.map((item) => [slugFromId(item.id), item]));
+const pairedResearch = (entry.data.relatedResearch ?? [])
+  .map((slug) => researchBySlug.get(slug))
+  .filter((item): item is (typeof allResearch)[number] => Boolean(item));
+
+const canonicalUrl = entry.data.canonical ?? new URL(Astro.url.pathname, site.url).toString();
+const ogImage = entry.data.ogImage ?? entry.data.hero?.src;
+const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortName}`;
 ---
-<BaseLayout title={`${entry.data.title} · Fourfold`} description={entry.data.description} canonical={entry.data.canonical} image={entry.data.ogImage}><article class="article narrow"><p class="eyebrow">{entry.data.status} · {entry.data.type}</p><h1>{entry.data.title}</h1><p class="dek">{entry.data.description}</p><TagList tags={entry.data.tags}/><div class="prose"><Content/></div>{(entry.data.externalUrl||entry.data.repositoryUrl)&&<p class="outlinks">{entry.data.externalUrl&&<a href={entry.data.externalUrl} rel="noopener noreferrer">访问项目 <Icon name="arrowUpRight" size="sm" /></a>}{entry.data.repositoryUrl&&<a href={entry.data.repositoryUrl} rel="noopener noreferrer">源代码 <Icon name="arrowUpRight" size="sm" /></a>}</p>}</article></BaseLayout>
-<style>.article{padding:5rem 0}.article h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.dek{font-size:1.3rem;color:var(--muted)}.outlinks{display:flex;flex-wrap:wrap;gap:1.2rem;margin-top:2rem}.outlinks a{color:var(--accent)}</style>
+<BaseLayout
+  title={pageTitle}
+  description={entry.data.description}
+  canonical={entry.data.canonical}
+  image={ogImage}
+  type="article"
+  readTrack={true}
+>
+  <ReadingProgress />
+
+  <article class="article shell">
+    <header class="project-header">
+      <div class="project-header-meta">
+        <span class="status-line">
+          <span class="thread-node" aria-hidden="true"></span>
+          <span>{t.projects.status[entry.data.status]}</span>
+          <span>·</span>
+          <span>{entry.data.type}</span>
+        </span>
+        {entry.data.highlight && (
+          <span class="project-highlight mono">{entry.data.highlight}</span>
+        )}
+        <span class="project-dates mono muted">
+          <time datetime={entry.data.publishedAt.toISOString()}>
+            {t.published} {formatIsoDate(entry.data.publishedAt)}
+          </time>
+          {entry.data.updatedAt && (
+            <>
+              <span> · </span>
+              <time datetime={entry.data.updatedAt.toISOString()}>
+                {t.updated} {formatIsoDate(entry.data.updatedAt)}
+              </time>
+            </>
+          )}
+        </span>
+      </div>
+
+      <h1>{entry.data.title}</h1>
+      <p class="dek">{entry.data.description}</p>
+
+      {(entry.data.externalUrl || entry.data.repositoryUrl) && (
+        <div class="project-outlinks">
+          {entry.data.externalUrl && (
+            <a
+              class="btn btn-primary"
+              href={entry.data.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{getWebsiteLabel(entry.data.externalUrl, site.locale)}</span>
+              <Icon name="arrowUpRight" size="sm" />
+            </a>
+          )}
+          {entry.data.repositoryUrl && (
+            <a
+              class="btn btn-secondary"
+              href={entry.data.repositoryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{t.projects.sourceCode}</span>
+              <Icon name="arrowUpRight" size="sm" />
+            </a>
+          )}
+        </div>
+      )}
+
+      <TagList tags={entry.data.tags} />
+    </header>
+
+    {entry.data.hero?.src && (
+      <figure class="project-hero">
+        <img
+          src={assetPath(entry.data.hero.src)}
+          alt={entry.data.hero.alt}
+          decoding="async"
+        />
+        {entry.data.hero.caption && <figcaption>{entry.data.hero.caption}</figcaption>}
+      </figure>
+    )}
+
+    {pairedResearch.length > 0 && (
+      <aside class="paired-box" aria-label={t.projects.pairedResearch}>
+        <p class="eyebrow">{t.projects.pairedResearch}</p>
+        <div class="paired-links">
+          {pairedResearch.map((item) => (
+            <a class="paired-link" href={researchPath(item)}>
+              <span class="mono paired-version">{formatVersionLabel(item.data.version)}</span>
+              <span>{item.data.title}</span>
+              <Icon name="arrowRight" size="sm" />
+            </a>
+          ))}
+        </div>
+      </aside>
+    )}
+
+    <div class="article-layout">
+      <TableOfContents headings={headings} />
+      <div class="prose">
+        <Content />
+      </div>
+    </div>
+
+    <DiagramLightbox />
+
+    <ShareRow
+      title={entry.data.title}
+      url={canonicalUrl}
+      path={Astro.url.pathname}
+      type="项目"
+      date={formatIsoDate(entry.data.publishedAt)}
+    />
+
+    {(previous || next) && (
+      <nav class="post-pagination" aria-label={t.allProjects}>
+        <div class="pagination-item">
+          {previous && (
+            <>
+              <span class="pagination-label mono">{t.previous}</span>
+              <a href={projectPath(previous)}>{previous.data.title}</a>
+            </>
+          )}
+        </div>
+        <div class="pagination-item is-next">
+          {next && (
+            <>
+              <span class="pagination-label mono">{t.next}</span>
+              <a href={projectPath(next)}>{next.data.title}</a>
+            </>
+          )}
+        </div>
+      </nav>
+    )}
+  </article>
+</BaseLayout>
+
+<style>
+  .project-header {
+    padding-bottom: 1.75rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 2rem;
+  }
+
+  .project-header-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .project-highlight {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.58rem;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 0.76rem;
+  }
+
+  .project-dates {
+    font-size: 0.8rem;
+  }
+
+  .project-header h1 {
+    margin: 0.25rem 0 0.85rem;
+    font-size: clamp(2.1rem, 4.8vw, 3.6rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+
+  .dek {
+    margin: 0;
+    max-width: 46rem;
+    font-size: clamp(1.06rem, 1.8vw, 1.26rem);
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .project-outlinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 1.25rem;
+  }
+
+  .project-hero {
+    margin: 0 0 2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper-strong);
+    overflow: hidden;
+  }
+
+  .project-hero img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 34rem;
+    object-fit: contain;
+    background: var(--band);
+  }
+
+  .project-hero figcaption {
+    padding: 0.65rem 1rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .paired-box {
+    margin-bottom: 2rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper-strong);
+  }
+
+  .paired-box .eyebrow {
+    margin-bottom: 0.55rem;
+  }
+
+  .paired-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.88rem;
+    text-decoration: none;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .paired-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .paired-version {
+    color: var(--accent);
+    font-size: 0.78rem;
+  }
+
+  .post-pagination {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 2rem;
+    margin-top: 3rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .pagination-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .pagination-item.is-next {
+    text-align: right;
+    align-items: flex-end;
+  }
+
+  .pagination-label {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .post-pagination a {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .post-pagination a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .post-pagination {
+      grid-template-columns: 1fr;
+    }
+
+    .pagination-item.is-next {
+      text-align: left;
+      align-items: flex-start;
+    }
+  }
+</style>

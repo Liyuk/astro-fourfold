@@ -6,6 +6,4 @@ export const navigation = [
   { label: '研究', href: '/research/' },
   { label: '影像', href: '/photos/' },
   { label: '关于', href: '/about/' },
-  { label: '友链', href: '/links/' },
-  { label: '标签', href: '/tags/' },
 ] as const;

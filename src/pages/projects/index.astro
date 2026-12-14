@@ -1,7 +1,560 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { byDate, getPublishedCollection, projectPath } from '../../lib/content';
-const projects=byDate(await getPublishedCollection('projects'));
+import Icon from '../../components/chrome/Icon.astro';
+import { ui } from '../../data/i18n';
+import { site, type Locale } from '../../data/site';
+import { getPublishedCollection, projectPath } from '../../lib/content';
+import {
+  getProjectPreview,
+  getRepoDisplayPath,
+  getWebsiteLabel,
+  groupProjects,
+  type ProjectStatus,
+} from '../../lib/project-meta';
+import { assetPath } from '../../lib/urls';
+
+const locale: Locale = site.locale;
+const t = ui[locale];
+const projects = await getPublishedCollection('projects');
+const { primaryProjects, summary } = groupProjects(projects);
+
+const statusOrder: ProjectStatus[] = ['active', 'maintained', 'paused', 'archived'];
+const statusFilters = statusOrder
+  .map((status) => ({
+    status,
+    label: t.projects.status[status],
+    count: summary[status],
+  }))
+  .filter((item) => item.count > 0);
+
+const pageTitle = (locale as string) === 'en' ? `Projects · ${site.shortName}` : `项目 · ${site.shortName}`;
 ---
-<BaseLayout title="项目 · Fourfold" description="产品、工具、实验与其他长期项目。"><header class="page-head container"><p class="eyebrow">Projects</p><h1>做过什么，正在做什么。</h1></header><section class="container list">{projects.map((entry)=><article class="project"><div><p class="eyebrow">{entry.data.status} · {entry.data.type}</p><h2><a href={projectPath(entry)}>{entry.data.title}</a></h2></div><p>{entry.data.description}</p></article>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 3rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;max-width:50rem;margin:.5rem 0}.project{display:grid;grid-template-columns:1fr 1fr;gap:2rem;padding:1.5rem 0;border-top:1px solid var(--line)}.project h2{margin:.3rem 0;font-size:1.7rem}.project p:last-child{color:var(--muted);margin:0}@media(max-width:42rem){.project{grid-template-columns:1fr;gap:.2rem}}</style>
+<BaseLayout title={pageTitle} description={t.projects.description}>
+  <header class="page-heading shell">
+    <p class="eyebrow">{t.projects.eyebrow}</p>
+    <h1>{t.projects.title}</h1>
+    <p class="lede">{t.projects.description}</p>
+  </header>
+
+  <section class="shell projects-section">
+    <div class="projects-toolbar">
+      <p class="mono muted projects-summary">{t.projects.summary(summary)}</p>
+
+      <div class="projects-controls">
+        <div class="filter-pills" role="group" aria-label={t.projects.filterLabel}>
+          <button
+            type="button"
+            data-project-filter="all"
+            data-filter-label={t.projects.filterAll}
+            aria-pressed="true"
+          >
+            {t.projects.filterAll} ({summary.totalProjects})
+          </button>
+          {statusFilters.map((item) => (
+            <button
+              type="button"
+              data-project-filter={item.status}
+              data-filter-label={item.label}
+              aria-pressed="false"
+            >
+              {item.label} ({item.count})
+            </button>
+          ))}
+        </div>
+
+        <div class="view-toggle" role="group" aria-label={t.projects.viewLabel}>
+          <button
+            type="button"
+            data-projects-view="grid"
+            data-view-label={t.projects.viewGrid}
+            aria-pressed="true"
+          >
+            <Icon name="grid" size="sm" />
+            <span>{t.projects.viewGrid}</span>
+          </button>
+          <button
+            type="button"
+            data-projects-view="list"
+            data-view-label={t.projects.viewList}
+            aria-pressed="false"
+          >
+            <Icon name="list" size="sm" />
+            <span>{t.projects.viewList}</span>
+          </button>
+        </div>
+      </div>
+
+      <p
+        id="projects-status"
+        class="visually-hidden"
+        aria-live="polite"
+        data-filter-template={t.projects.filterStatus('{label}', 0).replace('0', '{count}')}
+        data-view-template={t.projects.viewStatus('{mode}')}
+      ></p>
+    </div>
+
+    <div class="projects-collection" id="projects-collection" data-view="grid">
+      {primaryProjects.map(({ entry, companions }, index) => {
+        const preview = getProjectPreview(entry);
+        const href = projectPath(entry);
+        const repoDisplay = getRepoDisplayPath(entry.data.repositoryUrl) ?? entry.data.title;
+        return (
+          <article
+            class="project-card"
+            data-project-status={entry.data.status}
+            data-read-path={href}
+          >
+            {preview ? (
+              <div class:list={['project-card-media', { 'is-diagram': preview.isSvg }]}>
+                <img
+                  src={assetPath(preview.src)}
+                  alt={preview.alt}
+                  loading={index < 4 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </div>
+            ) : (
+              <div class="project-card-monogram" aria-hidden="true">
+                <div class="monogram-top">
+                  <span class="monogram-thread">
+                    <span class="thread-node"></span>
+                    <span class="monogram-line"></span>
+                  </span>
+                  <span class="monogram-type mono">{entry.data.type}</span>
+                </div>
+                <div class="monogram-bottom">
+                  <span class="monogram-repo mono">{repoDisplay}</span>
+                  {entry.data.highlight && (
+                    <span class="monogram-highlight mono">{entry.data.highlight}</span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div class="project-card-body">
+              <div class="project-card-meta">
+                <span class="status-line">
+                  <span class="thread-node" aria-hidden="true"></span>
+                  <span>{t.projects.status[entry.data.status]}</span>
+                  <span>·</span>
+                  <span>{entry.data.type}</span>
+                  <span>·</span>
+                  <time datetime={String(entry.data.publishedAt.getUTCFullYear())}>
+                    {entry.data.publishedAt.getUTCFullYear()}
+                  </time>
+                </span>
+                {entry.data.highlight && (
+                  <span class="project-highlight mono">{entry.data.highlight}</span>
+                )}
+              </div>
+
+              <h2>
+                <a class="project-card-link" href={href}>
+                  {entry.data.title}
+                </a>
+              </h2>
+
+              <p class="project-card-desc">{entry.data.description}</p>
+
+              {companions.length > 0 && (
+                <div class="project-card-companions">
+                  {companions.map((companion) => (
+                    <a class="companion-link mono" href={projectPath(companion)}>
+                      <span class="thread-node" aria-hidden="true"></span>
+                      <span>{companion.data.title}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {(entry.data.externalUrl || entry.data.repositoryUrl) && (
+                <div class="project-card-actions">
+                  {entry.data.externalUrl && (
+                    <a
+                      class="project-action-link"
+                      href={entry.data.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{getWebsiteLabel(entry.data.externalUrl, site.locale)}</span>
+                      <Icon name="arrowUpRight" size="sm" />
+                    </a>
+                  )}
+                  {entry.data.repositoryUrl && (
+                    <a
+                      class="project-action-link"
+                      href={entry.data.repositoryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{t.projects.sourceCode}</span>
+                      <Icon name="arrowUpRight" size="sm" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const STORAGE_KEY = 'fourfold-projects-view';
+  const collection = document.getElementById('projects-collection');
+  const statusEl = document.getElementById('projects-status');
+  const filterButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-project-filter]'),
+  );
+  const viewButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-projects-view]'),
+  );
+  const cards = Array.from(
+    document.querySelectorAll<HTMLElement>('.project-card[data-project-status]'),
+  );
+
+  const announce = (text: string) => {
+    if (statusEl) statusEl.textContent = text;
+  };
+
+  const applyFilter = (status: string, shouldAnnounce = false) => {
+    let visibleCount = 0;
+    cards.forEach((card) => {
+      const matches = status === 'all' || card.dataset.projectStatus === status;
+      card.hidden = !matches;
+      if (matches) visibleCount += 1;
+    });
+
+    let activeLabel = status;
+    filterButtons.forEach((btn) => {
+      const isMatch = btn.dataset.projectFilter === status;
+      btn.setAttribute('aria-pressed', String(isMatch));
+      if (isMatch) activeLabel = btn.dataset.filterLabel || status;
+    });
+
+    if (shouldAnnounce && statusEl) {
+      const tpl = statusEl.dataset.filterTemplate || '{label}: {count}';
+      announce(tpl.replace('{label}', activeLabel).replace('{count}', String(visibleCount)));
+    }
+  };
+
+  const applyView = (view: 'grid' | 'list', persist = false, shouldAnnounce = false) => {
+    if (collection) {
+      collection.dataset.view = view;
+    }
+
+    let activeModeLabel: string = view;
+    viewButtons.forEach((btn) => {
+      const isMatch = btn.dataset.projectsView === view;
+      btn.setAttribute('aria-pressed', String(isMatch));
+      if (isMatch) activeModeLabel = btn.dataset.viewLabel || view;
+    });
+
+    if (persist) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, view);
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+    }
+
+    if (shouldAnnounce && statusEl) {
+      const tpl = statusEl.dataset.viewTemplate || '{mode}';
+      announce(tpl.replace('{mode}', activeModeLabel));
+    }
+  };
+
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === 'list' || saved === 'grid') {
+      applyView(saved, false, false);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const filter = btn.dataset.projectFilter || 'all';
+      applyFilter(filter, true);
+    });
+  });
+
+  viewButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextView = btn.dataset.projectsView === 'list' ? 'list' : 'grid';
+      applyView(nextView, true, true);
+    });
+  });
+</script>
+
+<style>
+  .projects-summary {
+    margin: 0;
+  }
+
+  .projects-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 0.85rem;
+  }
+
+  .project-card {
+    position: relative;
+  }
+
+  .project-card[hidden] {
+    display: none !important;
+  }
+
+  .project-card-media.is-diagram {
+    background: var(--band);
+    padding: 0.75rem;
+  }
+
+  .project-card-media.is-diagram img {
+    object-fit: contain;
+  }
+
+  .project-card-monogram {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    padding: 1.1rem 1.25rem;
+    font-size: inherit;
+    font-weight: inherit;
+    text-align: left;
+  }
+
+  .monogram-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .monogram-thread {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .monogram-line {
+    height: var(--thread-w);
+    flex: 1;
+    background: var(--band-line);
+  }
+
+  .monogram-type {
+    color: var(--muted);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+
+  .monogram-bottom {
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .monogram-repo {
+    color: var(--ink);
+    font-size: 0.92rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .monogram-highlight {
+    color: var(--accent);
+    font-size: 0.76rem;
+  }
+
+  .project-card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0.55rem;
+    padding: 1.15rem 1.25rem 1.25rem;
+    min-width: 0;
+  }
+
+  .project-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.65rem;
+  }
+
+  .project-highlight {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .project-card-body h2 {
+    margin: 0.1rem 0 0;
+    font-size: 1.28rem;
+    line-height: 1.3;
+  }
+
+  .project-card-link {
+    text-decoration: none;
+    color: var(--ink);
+  }
+
+  .project-card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .project-card:hover .project-card-link {
+    color: var(--accent);
+  }
+
+  .project-card-desc {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.93rem;
+    line-height: 1.58;
+  }
+
+  .project-card-companions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+    margin-top: 0.15rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--line);
+  }
+
+  .companion-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    text-decoration: none;
+  }
+
+  .companion-link:hover {
+    color: var(--accent);
+  }
+
+  .project-card-actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.95rem;
+    margin-top: auto;
+    padding-top: 0.45rem;
+  }
+
+  .project-action-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    color: var(--accent);
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .project-action-link:hover {
+    color: var(--accent-strong);
+    text-decoration: underline;
+  }
+
+  /* List view */
+  .projects-collection[data-view='list'] {
+    padding-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .projects-collection[data-view='list'] .project-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    padding: 1.35rem 0;
+    overflow: visible;
+  }
+
+  .projects-collection[data-view='list'] .project-card:last-child {
+    border-bottom: 0;
+  }
+
+  .projects-collection[data-view='list'] .project-card:hover {
+    box-shadow: none;
+    border-color: var(--line);
+  }
+
+  .projects-collection[data-view='list'] .project-card-monogram {
+    display: none;
+  }
+
+  .projects-collection[data-view='list'] .project-card-media {
+    order: 2;
+    width: 156px;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+  }
+
+  .projects-collection[data-view='list'] .project-card-body {
+    order: 1;
+    padding: 0;
+  }
+
+  .projects-collection[data-view='list'] .project-card-actions {
+    margin-top: 0.25rem;
+    padding-top: 0;
+  }
+
+  @media (max-width: 720px) {
+    .projects-toolbar {
+      align-items: flex-start;
+    }
+
+    .projects-controls {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .projects-collection[data-view='list'] .project-card {
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+    }
+
+    .projects-collection[data-view='list'] .project-card-media {
+      order: 0;
+      width: 100%;
+      max-width: 18rem;
+    }
+  }
+</style>

@@ -1,32 +1,262 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PostCard from '../components/blog/PostCard.astro';
-import { getPublishedWriting } from '../lib/content';
-const writing=await getPublishedWriting();
-const query=Astro.url.searchParams.get('q')?.trim() ?? '';
-const normalizedQuery=query.toLowerCase();
-const matches=(entry: typeof writing[number]) => !normalizedQuery || `${entry.data.title} ${entry.data.description} ${entry.data.tags.join(' ')} ${entry.body ?? ''}`.toLowerCase().includes(normalizedQuery);
+import { site } from '../data/site';
+import { ui } from '../data/i18n';
+import {
+  formatIsoDate,
+  getPublishedCollection,
+  getPublishedWriting,
+  lastUpdatedDate,
+  projectPath,
+  researchPath,
+  tagSlug,
+  writingPath,
+} from '../lib/content';
+import { sitePath } from '../lib/urls';
+
+const t = ui[site.locale];
+
+const [writing, projects, research] = await Promise.all([
+  getPublishedWriting(),
+  getPublishedCollection('projects'),
+  getPublishedCollection('research'),
+]);
+
+const items = [
+  ...writing.map((entry) => ({
+    id: entry.id,
+    sortMs: lastUpdatedDate(entry).valueOf(),
+    type: '写作' as const,
+    title: entry.data.title,
+    description: entry.data.description,
+    tags: entry.data.tags ?? [],
+    date: formatIsoDate(lastUpdatedDate(entry)),
+    url: writingPath(entry),
+    text: entry.body ?? '',
+  })),
+  ...projects.map((entry) => ({
+    id: entry.id,
+    sortMs: lastUpdatedDate(entry).valueOf(),
+    type: '项目' as const,
+    title: entry.data.title,
+    description: entry.data.description,
+    tags: entry.data.tags ?? [],
+    date: formatIsoDate(lastUpdatedDate(entry)),
+    url: projectPath(entry),
+    text: entry.body ?? '',
+  })),
+  ...research.map((entry) => ({
+    id: entry.id,
+    sortMs: lastUpdatedDate(entry).valueOf(),
+    type: '研究' as const,
+    title: entry.data.title,
+    description: entry.data.description,
+    tags: entry.data.tags ?? [],
+    date: formatIsoDate(lastUpdatedDate(entry)),
+    url: researchPath(entry),
+    text: entry.body ?? '',
+  })),
+].sort((a, b) => b.sortMs - a.sortMs || a.id.localeCompare(b.id));
 ---
-<BaseLayout title="搜索 · Fourfold" description="搜索标题、摘要、正文和标签。"><section class="search-page narrow"><p class="eyebrow">Search</p><h1>从已经写下的，继续往前找。</h1><input id="search" type="search" value={query} placeholder="搜索文章与标签" autocomplete="off"/><p id="status" class="muted">{query ? `${writing.filter(matches).length} 个结果` : '输入关键词开始搜索。'}</p><div id="results" class="list">{writing.map((entry)=><div data-search-item data-text={`${entry.data.title} ${entry.data.description} ${entry.data.tags.join(' ')} ${entry.body ?? ''}`} hidden={!matches(entry)}><PostCard entry={entry}/></div>)}</div></section></BaseLayout>
+<BaseLayout title={`${t.search} · ${site.name}`} description={t.searchPlaceholder}>
+  <header class="page-heading shell">
+    <p class="eyebrow">Search</p>
+    <h1>从已经写下的，继续往前找。</h1>
+    <p class="lede">检索全部公开写作、项目与研究档案，支持标题、摘要、标签与正文关键词。</p>
+  </header>
+
+  <section class="search-page shell" data-total-count={items.length}>
+    <form class="search-form" role="search" action={sitePath('/search/')} method="get" data-search-form>
+      <label class="visually-hidden" for="search">{t.searchPlaceholder}</label>
+      <input
+        id="search"
+        class="search-input"
+        name="q"
+        type="search"
+        placeholder={t.searchPlaceholder}
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="button" id="search-clear" class="btn btn-secondary" hidden>
+        清空
+      </button>
+    </form>
+
+    <p id="status" class="search-meta" role="status" aria-live="polite" aria-atomic="true">
+      共 {items.length} 条公开条目，输入关键词开始过滤。
+    </p>
+
+    <div id="results" class="search-results">
+      {items.map((item) => {
+        const searchable = [
+          item.type,
+          item.title,
+          item.description,
+          item.tags.join(' '),
+          item.date,
+          item.text,
+        ]
+          .join(' ')
+          .toLowerCase();
+
+        return (
+          <article class="search-result" data-search-item data-text={searchable}>
+            <div class="search-result-meta">
+              <span class="search-type">{item.type}</span>
+              <time class="mono muted" datetime={item.date}>
+                {item.date}
+              </time>
+            </div>
+            <h2 class="search-result-title">
+              <a href={item.url}>{item.title}</a>
+            </h2>
+            {item.description && <p class="search-result-desc">{item.description}</p>}
+            {item.tags.length > 0 && (
+              <ul class="tag-list">
+                {item.tags.map((tag) => (
+                  <li>
+                    <a href={sitePath(`/tags/${tagSlug(tag)}/`)}>#{tag}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        );
+      })}
+    </div>
+
+    <div id="search-empty" class="search-empty" hidden>
+      <p>没有找到与「<span id="search-empty-query"></span>」匹配的内容。</p>
+      <p class="muted">
+        可以尝试缩短关键词，或前往 <a class="text-link" href={sitePath('/tags/')}>标签索引</a> 按主题浏览。
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
 <script>
-  const input=document.querySelector<HTMLInputElement>('#search');
-  const items=[...document.querySelectorAll<HTMLElement>('[data-search-item]')];
-  const status=document.querySelector<HTMLElement>('#status');
-  const updateResults=()=>{
-    const q=input?.value.trim().toLowerCase() ?? '';
-    let count=0;
-    items.forEach((item)=>{const show=!q||Boolean(item.dataset.text?.toLowerCase().includes(q));item.hidden=!show;if(show)count++;});
-    if(status) status.textContent=q?`${count} 个结果`:'输入关键词开始搜索。';
+  const form = document.querySelector<HTMLFormElement>('[data-search-form]');
+  const input = document.querySelector<HTMLInputElement>('#search');
+  const clearBtn = document.querySelector<HTMLButtonElement>('#search-clear');
+  const status = document.querySelector<HTMLElement>('#status');
+  const results = document.querySelector<HTMLElement>('#results');
+  const emptyState = document.querySelector<HTMLElement>('#search-empty');
+  const emptyQuery = document.querySelector<HTMLElement>('#search-empty-query');
+  const items = [...document.querySelectorAll<HTMLElement>('[data-search-item]')];
+  const totalCount = items.length;
+
+  const syncQueryParam = (rawQuery: string) => {
+    const trimmed = rawQuery.trim();
+    const url = new URL(window.location.href);
+    if (trimmed) {
+      url.searchParams.set('q', trimmed);
+    } else {
+      url.searchParams.delete('q');
+    }
+    window.history.replaceState({}, '', url);
   };
-  input?.addEventListener('input',()=>{
-    updateResults();
-    const q=input.value.trim().toLowerCase();
-    const url=new URL(location.href);
-    q ? url.searchParams.set('q', q) : url.searchParams.delete('q');
-    history.replaceState({}, '', url);
+
+  const applyFilter = (rawQuery: string) => {
+    const trimmed = rawQuery.trim();
+    const terms = trimmed ? trimmed.toLowerCase().split(/\s+/).filter(Boolean) : [];
+    let matchCount = 0;
+
+    items.forEach((item) => {
+      const haystack = item.dataset.text ?? '';
+      const matched = terms.length === 0 || terms.every((term) => haystack.includes(term));
+      item.hidden = !matched;
+      if (matched) matchCount += 1;
+    });
+
+    if (clearBtn) {
+      clearBtn.hidden = rawQuery.length === 0;
+    }
+
+    if (status) {
+      if (terms.length === 0) {
+        status.textContent = `共 ${totalCount} 条公开条目，输入关键词开始过滤。`;
+      } else {
+        status.textContent = `匹配 ${matchCount} 条结果（共 ${totalCount} 条）`;
+      }
+    }
+
+    const showEmpty = terms.length > 0 && matchCount === 0;
+    if (emptyState) emptyState.hidden = !showEmpty;
+    if (emptyQuery) emptyQuery.textContent = trimmed;
+    if (results) results.hidden = showEmpty;
+  };
+
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = input?.value ?? '';
+    applyFilter(value);
+    syncQueryParam(value);
   });
-  const initialQuery=new URL(location.href).searchParams.get('q') ?? '';
-  if(input && initialQuery) input.value=initialQuery;
-  updateResults();
+
+  input?.addEventListener('input', () => {
+    const value = input.value;
+    applyFilter(value);
+    syncQueryParam(value);
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    if (!input) return;
+    input.value = '';
+    applyFilter('');
+    syncQueryParam('');
+    input.focus();
+  });
+
+  const initialQuery = new URLSearchParams(window.location.search).get('q') ?? '';
+  if (input && initialQuery) {
+    input.value = initialQuery;
+  }
+  applyFilter(initialQuery);
 </script>
-<style>.search-page{padding:5rem 0}.search-page h1{font-size:clamp(2.8rem,7vw,5rem);line-height:1;letter-spacing:-.06em;margin:.5rem 0 2rem}.search-page input{width:100%;border:0;border-bottom:2px solid var(--ink);background:transparent;padding:.8rem 0;font-size:1.4rem;outline:none}.search-page input:focus{border-color:var(--accent)}</style>
+
+<style>
+  .search-page {
+    padding-bottom: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .search-result-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .search-type {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.58rem;
+    border: 1px solid var(--band-line);
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .search-result-title {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.35;
+  }
+
+  .search-result-title a {
+    text-decoration: none;
+  }
+
+  .search-result-title a:hover {
+    color: var(--accent);
+  }
+
+  .search-result-desc {
+    margin: 0.4rem 0 0;
+    color: var(--muted);
+    max-width: 48rem;
+  }
+</style>

@@ -1,9 +1,208 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/blog/PostCard.astro';
-import { getPublishedWriting, tagSlug } from '../../lib/content';
-export async function getStaticPaths(){ const writing=await getPublishedWriting(); const tags=[...new Set(writing.flatMap((e)=>e.data.tags))]; return tags.map((tag)=>({params:{tag:tagSlug(tag)},props:{tag,entries:writing.filter((e)=>e.data.tags.includes(tag))}})); }
-const {tag,entries}=Astro.props;
+import Icon from '../../components/chrome/Icon.astro';
+import { site } from '../../data/site';
+import { ui } from '../../data/i18n';
+import {
+  byDate,
+  formatIsoDate,
+  getPublishedCollection,
+  getPublishedWriting,
+  lastUpdatedDate,
+  projectPath,
+  researchPath,
+  tagSlug,
+} from '../../lib/content';
+import { formatVersionLabel } from '../../lib/research-meta';
+import { sitePath } from '../../lib/urls';
+
+export async function getStaticPaths() {
+  const [writing, projects, research] = await Promise.all([
+    getPublishedWriting(),
+    getPublishedCollection('projects'),
+    getPublishedCollection('research'),
+  ]);
+
+  const sortedProjects = byDate(projects);
+  const sortedResearch = byDate(research);
+
+  const tagMap = new Map<string, string>();
+  for (const entry of [...writing, ...sortedProjects, ...sortedResearch]) {
+    for (const tag of entry.data.tags ?? []) {
+      const slug = tagSlug(tag);
+      if (!tagMap.has(slug)) {
+        tagMap.set(slug, tag);
+      }
+    }
+  }
+
+  return [...tagMap.entries()].map(([slug, tag]) => ({
+    params: { tag: slug },
+    props: {
+      tag,
+      writingEntries: writing.filter((entry) =>
+        entry.data.tags.some((item) => tagSlug(item) === slug),
+      ),
+      projectEntries: sortedProjects.filter((entry) =>
+        (entry.data.tags ?? []).some((item) => tagSlug(item) === slug),
+      ),
+      researchEntries: sortedResearch.filter((entry) =>
+        (entry.data.tags ?? []).some((item) => tagSlug(item) === slug),
+      ),
+    },
+  }));
+}
+
+const { tag, writingEntries, projectEntries, researchEntries } = Astro.props;
+const t = ui[site.locale];
+const totalCount = writingEntries.length + projectEntries.length + researchEntries.length;
+
+const breakdown: string[] = [];
+if (writingEntries.length > 0) breakdown.push(`写作 ${writingEntries.length}`);
+if (projectEntries.length > 0) breakdown.push(`项目 ${projectEntries.length}`);
+if (researchEntries.length > 0) breakdown.push(`研究 ${researchEntries.length}`);
 ---
-<BaseLayout title={`#${tag} · Fourfold`}><header class="page-head container"><p class="eyebrow">Tag archive</p><h1>#{tag}</h1><p>{entries.length} 篇相关写作</p></header><section class="container list">{entries.map((entry)=><PostCard entry={entry}/>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 2rem}.page-head h1{font-size:clamp(3rem,10vw,7rem);line-height:.9;letter-spacing:-.07em;margin:.5rem 0}.page-head p{color:var(--muted)}</style>
+<BaseLayout title={`#${tag} · ${site.name}`} description={`标签 #${tag} 下的公开写作、项目与研究档案。`}>
+  <header class="page-heading shell">
+    <p class="eyebrow">Tag archive</p>
+    <h1>#{tag}</h1>
+    <p class="lede">
+      共 {totalCount} 条相关记录{breakdown.length > 0 ? `（${breakdown.join(' · ')}）` : ''}。
+      <a class="text-link tag-back-link" href={sitePath('/tags/')}>返回全部标签</a>
+    </p>
+  </header>
+
+  {writingEntries.length > 0 && (
+    <section class="shell tag-section">
+      {(projectEntries.length > 0 || researchEntries.length > 0) && (
+        <div class="section-header">
+          <h2>写作</h2>
+          <span class="mono muted">{writingEntries.length}</span>
+        </div>
+      )}
+      <div class="thread-list">
+        {writingEntries.map((entry) => (
+          <PostCard entry={entry} />
+        ))}
+      </div>
+    </section>
+  )}
+
+  {projectEntries.length > 0 && (
+    <section class="shell tag-section">
+      <div class="section-header">
+        <h2>项目</h2>
+        <span class="mono muted">{projectEntries.length}</span>
+      </div>
+      <div class="thread-list">
+        {projectEntries.map((entry) => {
+          const date = lastUpdatedDate(entry);
+          const href = projectPath(entry);
+          const statusLabel = t.projects.status[entry.data.status] ?? entry.data.status;
+          return (
+            <article class="entry-card row-entry">
+              <time class="row-date mono" datetime={formatIsoDate(date)}>
+                {formatIsoDate(date)}
+              </time>
+              <div class="row-body">
+                <h3>
+                  <a href={href}>{entry.data.title}</a>
+                </h3>
+                <p class="row-desc">{entry.data.description}</p>
+              </div>
+              <span class="row-aside mono">
+                <span>{statusLabel}</span>
+                <Icon name="arrowRight" size="sm" />
+              </span>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  )}
+
+  {researchEntries.length > 0 && (
+    <section class="shell tag-section">
+      <div class="section-header">
+        <h2>研究</h2>
+        <span class="mono muted">{researchEntries.length}</span>
+      </div>
+      <div class="thread-list">
+        {researchEntries.map((entry) => {
+          const date = lastUpdatedDate(entry);
+          const href = researchPath(entry);
+          return (
+            <article class="entry-card row-entry">
+              <time class="row-date mono" datetime={formatIsoDate(date)}>
+                {formatIsoDate(date)}
+              </time>
+              <div class="row-body">
+                <h3>
+                  <a href={href}>{entry.data.title}</a>
+                </h3>
+                <p class="row-desc">{entry.data.description}</p>
+              </div>
+              <span class="row-aside mono">
+                <span>{formatVersionLabel(entry.data.version)}</span>
+                <Icon name="arrowRight" size="sm" />
+              </span>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  .tag-back-link {
+    margin-left: 0.5rem;
+  }
+
+  .tag-section {
+    padding-bottom: clamp(2rem, 4vw, 3rem);
+  }
+
+  .tag-section .row-entry {
+    grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .tag-section .row-date {
+    color: var(--muted);
+    font-size: 0.82rem;
+    padding-top: 0.22rem;
+  }
+
+  .tag-section .row-body {
+    min-width: 0;
+  }
+
+  .tag-section .row-desc {
+    color: var(--muted);
+    margin: 0.3rem 0 0;
+  }
+
+  .tag-section .row-aside {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    padding-top: 0.22rem;
+  }
+
+  @media (max-width: 640px) {
+    .tag-section .row-entry {
+      grid-template-columns: 1fr;
+      gap: 0.3rem;
+    }
+
+    .tag-section .row-date,
+    .tag-section .row-aside {
+      padding-top: 0;
+    }
+  }
+</style>

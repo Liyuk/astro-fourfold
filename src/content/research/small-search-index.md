@@ -5,8 +5,11 @@ locale: zh-cn
 translationKey: research-small-search-index
 publishedAt: 2026-05-06
 kind: preprint
+status: in-progress
+track: '检索与索引'
 version: "0.3"
 tags: [搜索, 架构]
+relatedProjects: [reading-index]
 paperUrl: https://docs.astro.build/en/guides/content-collections/
 codeUrl: https://github.com/Liyuk/astro-fourfold
 draft: false

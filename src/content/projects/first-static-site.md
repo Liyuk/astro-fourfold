@@ -6,6 +6,7 @@ translationKey: project-first-site
 publishedAt: 2024-05-11
 status: archived
 type: archive
+highlight: '早年版本留档'
 tags: [归档, 发布]
 draft: false
 ---

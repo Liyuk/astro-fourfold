@@ -8,10 +8,16 @@ export default defineConfig({
   base: basePath,
   output: 'static',
   trailingSlash: 'always',
-  integrations: [sitemap()],
+  integrations: [
+    sitemap({
+      filter: (page) =>
+        !page.endsWith('/search/') && !page.endsWith('/favorites/'),
+    }),
+  ],
   markdown: {
     shikiConfig: {
       themes: { light: 'github-light', dark: 'github-dark' },
+      defaultColor: 'light',
       wrap: true,
     },
   },

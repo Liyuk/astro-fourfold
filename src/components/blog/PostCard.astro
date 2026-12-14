@@ -1,23 +1,92 @@
 ---
-import { writingPath, tagSlug } from '../../lib/content';
-import { sitePath } from '../../lib/urls';
-const { entry } = Astro.props;
+import type { Writing } from '../../lib/content';
+import { formatIsoDate, lastUpdatedDate, writingMinutes, writingPath } from '../../lib/content';
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
+import Icon from '../chrome/Icon.astro';
+import TagList from './TagList.astro';
+
+interface Props {
+  entry: Writing;
+  compact?: boolean;
+  showColumn?: boolean;
+}
+
+const { entry, compact = false, showColumn = true } = Astro.props;
 const { data } = entry;
+const locale = data.locale === 'en' ? 'en' : site.locale;
+const t = ui[locale] ?? ui[site.locale];
+const date = lastUpdatedDate(entry);
+const href = writingPath(entry);
+const columnLabel = data.column
+  ? data.columnOrder
+    ? locale === 'en'
+      ? `${data.column} · Part ${data.columnOrder}`
+      : `${data.column} · 第 ${data.columnOrder} 篇`
+    : data.column
+  : null;
 ---
-<article class="post-row">
-  <time class="meta" datetime={data.publishedAt.toISOString()}>{data.publishedAt.toLocaleDateString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit' })}</time>
-  <div>
-    <h3><a href={writingPath(entry)}>{data.title}</a></h3>
-    <p>{data.description}</p>
-    {data.column && <div class="meta">{data.column}{data.columnOrder ? ` · 第 ${data.columnOrder} 篇` : ''}</div>}
-    {data.tags.length > 0 && <div class="tags">{data.tags.map((tag: string) => <a class="tag" href={sitePath(`/tags/${tagSlug(tag)}/`)}>#{tag}</a>)}</div>}
+<article class:list={['entry-card', 'row-entry', { 'is-compact': compact }]} data-read-path={href}>
+  <time class="row-date mono" datetime={formatIsoDate(date)}>{formatIsoDate(date)}</time>
+  <div class="row-body">
+    <h3><a class="row-link" href={href}>{data.title}</a></h3>
+    {!compact && data.description && <p class="row-desc">{data.description}</p>}
+    {showColumn && columnLabel && (
+      <div class="column-reference meta">
+        <Icon name="bookmark" size="sm" />
+        <span>{columnLabel}</span>
+      </div>
+    )}
+    {!compact && <TagList tags={data.tags} max={3} class="row-tags" />}
   </div>
+  <span class="row-aside mono">
+    <span>{writingMinutes(entry)} {t.minutes}</span>
+    <Icon name="arrowRight" size="sm" />
+  </span>
 </article>
 <style>
-  .post-row { display:grid; grid-template-columns:8rem 1fr; gap:1rem; padding:1.2rem 0; border-bottom:1px solid var(--line); }
-  .post-row h3 { margin:0 0 .2rem; font-size:1.2rem; letter-spacing:-.02em; }
-  .post-row h3 a { text-decoration:none; }
-  .post-row h3 a:hover { text-decoration:underline; }
-  .post-row p { color:var(--muted); margin:.15rem 0; }
-  @media (max-width:40rem) { .post-row { grid-template-columns:1fr; gap:.2rem; } }
+  .entry-card.row-entry {
+    grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .entry-card.row-entry.is-compact {
+    padding: 0.9rem 0;
+  }
+  .row-date {
+    color: var(--muted);
+    font-size: 0.82rem;
+    padding-top: 0.22rem;
+  }
+  .row-body {
+    min-width: 0;
+  }
+  .row-desc {
+    color: var(--muted);
+    margin: 0.3rem 0 0;
+  }
+  .column-reference {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
+  }
+  .row-aside {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    padding-top: 0.22rem;
+  }
+  @media (max-width: 640px) {
+    .entry-card.row-entry {
+      grid-template-columns: 1fr;
+      gap: 0.3rem;
+    }
+    .row-date,
+    .row-aside {
+      padding-top: 0;
+    }
+  }
 </style>

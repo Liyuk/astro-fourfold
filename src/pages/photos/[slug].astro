@@ -1,10 +1,424 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/chrome/Icon.astro';
+import ShareRow from '../../components/islands/ShareRow.astro';
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
+import { getPublishedCollection, photoPath } from '../../lib/content';
 import { assetPath } from '../../lib/urls';
-export async function getStaticPaths(){ const {getCollection}=await import('astro:content'); const entries=await getCollection('photos',({data})=>!data.draft); return entries.map((entry)=>({params:{slug:entry.data.slug},props:{entry}})); }
-const {entry}=Astro.props;
-const {Content}=await render(entry);
+
+export async function getStaticPaths() {
+  const entries = await getPublishedCollection('photos');
+  return entries.map((entry) => ({
+    params: { slug: entry.data.slug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const t = ui[site.locale];
+
+const allGalleries = (await getPublishedCollection('photos')).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const index = allGalleries.findIndex((item) => item.id === entry.id);
+const previous = index > 0 ? allGalleries[index - 1] : undefined;
+const next = index >= 0 ? allGalleries[index + 1] : undefined;
+
+const photos = entry.data.photos ?? [];
+const hasEssay = Boolean(entry.body?.trim());
+const canonicalUrl = entry.data.canonical ?? new URL(Astro.url.pathname, site.url).toString();
+const ogImage = entry.data.ogImage ?? entry.data.cover ?? photos[0]?.src;
+const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortName}`;
 ---
-<BaseLayout title={`${entry.data.title} · Fourfold`} description={entry.data.description} canonical={entry.data.canonical} image={entry.data.ogImage ?? entry.data.cover}><header class="page-head container"><p class="eyebrow">Photo essay</p><h1>{entry.data.title}</h1><p>{entry.data.description}</p></header><div class="narrow prose essay"><Content /></div><section class="container gallery">{entry.data.photos.map((photo)=><figure><img src={assetPath(photo.src)} alt={photo.alt}/>{photo.caption&&<figcaption>{photo.caption}</figcaption>}</figure>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 2rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.page-head p{color:var(--muted)}.essay{padding-bottom:1rem}.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}.gallery figure{margin:0}.gallery img{width:100%;display:block}.gallery figcaption{font-size:.8rem;color:var(--muted);padding:.5rem 0}@media(max-width:42rem){.gallery{grid-template-columns:1fr}}</style>
+<BaseLayout
+  title={pageTitle}
+  description={entry.data.description}
+  canonical={entry.data.canonical}
+  image={ogImage}
+  type="article"
+  readTrack={true}
+>
+  <article class="gallery-detail shell">
+    <header class="gallery-header">
+      <div class="gallery-header-meta mono">
+        <span class="eyebrow">{t.photos.eyebrow}</span>
+        {photos.length > 0 && (
+          <span class="muted">{t.photos.count(photos.length)}</span>
+        )}
+      </div>
+      <h1>{entry.data.title}</h1>
+      <p class="lede">{entry.data.description}</p>
+    </header>
+
+    {hasEssay && (
+      <div class="prose gallery-essay">
+        <Content />
+      </div>
+    )}
+
+    {photos.length > 0 && (
+      <section
+        class="gallery-carousel"
+        aria-label={entry.data.title}
+        data-gallery-carousel
+        tabindex="0"
+      >
+        <figure class="carousel-stage">
+          <img
+            data-carousel-img
+            src={assetPath(photos[0].src)}
+            alt={photos[0].alt}
+            decoding="async"
+          />
+          <figcaption
+            data-carousel-caption
+            hidden={!photos[0].caption}
+          >
+            {photos[0].caption ?? ''}
+          </figcaption>
+        </figure>
+
+        {photos.length > 1 && (
+          <>
+            <div class="carousel-controls">
+              <button
+                type="button"
+                class="carousel-btn"
+                data-carousel-prev
+                aria-label={t.photos.previous}
+              >
+                <Icon name="arrowLeft" size="sm" />
+                <span>{t.photos.previous}</span>
+              </button>
+
+              <span class="carousel-counter mono" data-carousel-counter aria-live="polite">
+                1 / {photos.length}
+              </span>
+
+              <button
+                type="button"
+                class="carousel-btn"
+                data-carousel-next
+                aria-label={t.photos.next}
+              >
+                <span>{t.photos.next}</span>
+                <Icon name="arrowRight" size="sm" />
+              </button>
+            </div>
+
+            <div class="carousel-thumbs" role="group" aria-label={entry.data.title}>
+              {photos.map((photo, idx) => (
+                <button
+                  type="button"
+                  class="carousel-thumb"
+                  data-carousel-thumb={idx}
+                  data-src={assetPath(photo.src)}
+                  data-alt={photo.alt}
+                  data-caption={photo.caption ?? ''}
+                  aria-current={idx === 0 ? 'true' : undefined}
+                  aria-label={`${idx + 1} / ${photos.length}: ${photo.alt}`}
+                >
+                  <img
+                    src={assetPath(photo.src)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+    )}
+
+    <ShareRow
+      title={entry.data.title}
+      url={canonicalUrl}
+      path={Astro.url.pathname}
+      type="影像"
+    />
+
+    {(previous || next) && (
+      <nav class="post-pagination" aria-label={t.photos.eyebrow}>
+        <div class="pagination-item">
+          {previous && (
+            <>
+              <span class="pagination-label mono">{t.previous}</span>
+              <a href={photoPath(previous)}>{previous.data.title}</a>
+            </>
+          )}
+        </div>
+        <div class="pagination-item is-next">
+          {next && (
+            <>
+              <span class="pagination-label mono">{t.next}</span>
+              <a href={photoPath(next)}>{next.data.title}</a>
+            </>
+          )}
+        </div>
+      </nav>
+    )}
+  </article>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-gallery-carousel]').forEach((carousel) => {
+    if (carousel.dataset.carouselBound === 'true') return;
+    carousel.dataset.carouselBound = 'true';
+
+    const mainImg = carousel.querySelector<HTMLImageElement>('[data-carousel-img]');
+    const captionEl = carousel.querySelector<HTMLElement>('[data-carousel-caption]');
+    const counterEl = carousel.querySelector<HTMLElement>('[data-carousel-counter]');
+    const prevBtn = carousel.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+    const nextBtn = carousel.querySelector<HTMLButtonElement>('[data-carousel-next]');
+    const thumbs = Array.from(
+      carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-thumb]'),
+    );
+
+    if (!mainImg || thumbs.length === 0) return;
+
+    let currentIndex = 0;
+
+    const showSlide = (nextIndex: number) => {
+      const total = thumbs.length;
+      currentIndex = ((nextIndex % total) + total) % total;
+      const activeThumb = thumbs[currentIndex];
+      const src = activeThumb.dataset.src || '';
+      const alt = activeThumb.dataset.alt || '';
+      const caption = activeThumb.dataset.caption || '';
+
+      mainImg.src = src;
+      mainImg.alt = alt;
+
+      if (captionEl) {
+        captionEl.textContent = caption;
+        captionEl.hidden = caption.length === 0;
+      }
+
+      if (counterEl) {
+        counterEl.textContent = `${currentIndex + 1} / ${total}`;
+      }
+
+      thumbs.forEach((thumb, idx) => {
+        if (idx === currentIndex) {
+          thumb.setAttribute('aria-current', 'true');
+        } else {
+          thumb.removeAttribute('aria-current');
+        }
+      });
+    };
+
+    prevBtn?.addEventListener('click', () => showSlide(currentIndex - 1));
+    nextBtn?.addEventListener('click', () => showSlide(currentIndex + 1));
+
+    thumbs.forEach((thumb, idx) => {
+      thumb.addEventListener('click', () => showSlide(idx));
+    });
+
+    carousel.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        showSlide(currentIndex - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        showSlide(currentIndex + 1);
+      }
+    });
+  });
+</script>
+
+<style>
+  .gallery-detail {
+    padding: clamp(2.5rem, 5vw, 4rem) 0;
+  }
+
+  .gallery-header {
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 2rem;
+  }
+
+  .gallery-header-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .gallery-header-meta .eyebrow {
+    margin: 0;
+  }
+
+  .gallery-header h1 {
+    margin: 0.25rem 0 0.75rem;
+    font-size: clamp(2.1rem, 4.6vw, 3.5rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  .gallery-header .lede {
+    margin: 0;
+    max-width: 44rem;
+    font-size: clamp(1.04rem, 1.8vw, 1.24rem);
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .gallery-essay {
+    margin-bottom: 2.25rem;
+  }
+
+  .gallery-carousel:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 6px;
+    border-radius: var(--radius-md);
+  }
+
+  .carousel-stage {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper-strong);
+    overflow: hidden;
+  }
+
+  .carousel-stage img {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+    background: var(--band);
+  }
+
+  .carousel-stage figcaption {
+    padding: 0.75rem 1.05rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+
+  .carousel-stage figcaption[hidden] {
+    display: none;
+  }
+
+  .carousel-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .carousel-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.35rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.84rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .carousel-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .carousel-counter {
+    color: var(--muted);
+    font-size: 0.84rem;
+  }
+
+  .carousel-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: 0.65rem;
+  }
+
+  .carousel-thumb {
+    padding: 0;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper-strong);
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    cursor: pointer;
+    opacity: 0.72;
+    transition: border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+  }
+
+  .carousel-thumb:hover {
+    opacity: 0.95;
+    border-color: var(--line-strong);
+  }
+
+  .carousel-thumb[aria-current='true'] {
+    opacity: 1;
+    border-color: var(--accent);
+  }
+
+  .carousel-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .post-pagination {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 2rem;
+    margin-top: 3rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .pagination-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .pagination-item.is-next {
+    text-align: right;
+    align-items: flex-end;
+  }
+
+  .pagination-label {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .post-pagination a {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .post-pagination a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .post-pagination {
+      grid-template-columns: 1fr;
+    }
+
+    .pagination-item.is-next {
+      text-align: left;
+      align-items: flex-start;
+    }
+  }
+</style>

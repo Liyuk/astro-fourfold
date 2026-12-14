@@ -1,29 +1,99 @@
 ---
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
 import Icon from '../chrome/Icon.astro';
-const { id } = Astro.props;
+
+interface Props {
+  id: string;
+  title?: string;
+  type?: string;
+  date?: string;
+  class?: string;
+}
+
+const t = ui[site.locale];
+const { id, title, type, date, class: className } = Astro.props;
 ---
-<button class="favorite" data-favorite={id} aria-pressed="false"><Icon name="heart" /><span data-favorite-label>收藏</span></button>
+<button
+  type="button"
+  class:list={['share-btn', 'favorite', className]}
+  data-favorite={id}
+  data-favorite-title={title ?? id}
+  data-favorite-type={type}
+  data-favorite-date={date}
+  data-label-add={t.favoriteAdd}
+  data-label-saved={t.favoriteSaved}
+  data-label-unavailable={t.favoriteUnavailable}
+  aria-pressed="false"
+>
+  <Icon name="heart" size="sm" />
+  <span data-favorite-label>{t.favoriteAdd}</span>
+</button>
 <script>
-  const key = 'fourfold-favorites';
-  const read = () => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+  import { isFavorite, toggleFavorite } from '../../lib/favorites';
+
+  const syncAll = (targetPath: string, active: boolean) => {
+    document.querySelectorAll<HTMLButtonElement>('[data-favorite]').forEach((btn) => {
+      const raw = btn.getAttribute('data-favorite') ?? '';
+      const path = raw.startsWith('/') ? raw : `/${raw}`;
+      if (path !== targetPath) return;
+      const label = btn.querySelector<HTMLElement>('[data-favorite-label]');
+      const addText = btn.dataset.labelAdd || '收藏';
+      const savedText = btn.dataset.labelSaved || '已收藏';
+      btn.setAttribute('aria-pressed', String(active));
+      btn.classList.toggle('is-active', active);
+      if (label) label.textContent = active ? savedText : addText;
+    });
+  };
+
   document.querySelectorAll<HTMLButtonElement>('[data-favorite]').forEach((button) => {
-    const id = button.getAttribute('data-favorite');
+    if (button.dataset.favoriteBound === 'true') return;
+    button.dataset.favoriteBound = 'true';
+
+    const rawId = button.getAttribute('data-favorite') ?? '';
+    const path = rawId.startsWith('/') ? rawId : `/${rawId}`;
+    const title = button.getAttribute('data-favorite-title') || path;
+    const type = button.getAttribute('data-favorite-type') || undefined;
+    const date = button.getAttribute('data-favorite-date') || undefined;
     const label = button.querySelector<HTMLElement>('[data-favorite-label]');
-    const update = () => { const active = read().includes(id); button.setAttribute('aria-pressed', String(active)); if (label) label.textContent = active ? '已收藏' : '收藏'; };
+    const addText = button.dataset.labelAdd || '收藏';
+    const savedText = button.dataset.labelSaved || '已收藏';
+    const unavailableText = button.dataset.labelUnavailable || '收藏不可用';
+
+    const renderInitial = () => {
+      const active = isFavorite(path);
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('is-active', active);
+      if (label) label.textContent = active ? savedText : addText;
+    };
+
     button.addEventListener('click', () => {
       try {
-        const list = read();
-        const next = list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
-        localStorage.setItem(key, JSON.stringify(next));
-        update();
+        const active = toggleFavorite({
+          path,
+          title,
+          ...(type ? { type } : {}),
+          ...(date ? { date } : {}),
+        });
+        syncAll(path, active);
+        button.dispatchEvent(
+          new CustomEvent('fourfold:favorite-change', {
+            bubbles: true,
+            detail: { path, title, active },
+          }),
+        );
       } catch {
-        if (label) label.textContent = '收藏不可用';
+        if (label) label.textContent = unavailableText;
       }
     });
-    update();
+
+    renderInitial();
   });
 </script>
 <style>
-  .favorite { display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--line); border-radius:999px; background:none; padding:.45rem .8rem; cursor:pointer; }
-  .favorite[aria-pressed='true'] { color:var(--accent); border-color:var(--accent); }
+  .favorite[aria-pressed='true'] {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
 </style>

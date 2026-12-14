@@ -5,8 +5,11 @@ locale: zh-cn
 translationKey: research-static-boundaries
 publishedAt: 2026-08-20
 kind: note
+status: working-paper
+track: '站点架构'
 version: "0.1"
 tags: [静态站点, 架构, Astro]
+relatedProjects: [fourfold-starter]
 featured: true
 codeUrl: https://github.com/Liyuk/astro-fourfold
 draft: false

@@ -1,36 +1,272 @@
 ---
 import { site } from '../../data/site';
 import { navigation } from '../../data/navigation';
+import { ui } from '../../data/i18n';
 import { sitePath } from '../../lib/urls';
 import Icon from './Icon.astro';
+
+const locale = site.locale;
+const t = ui[locale];
+const defaultPalette = site.theme.defaultPalette;
+
+const normalizePath = (p: string) => {
+  const clean = (p.split(/[?#]/)[0] || '/').trim();
+  return clean.endsWith('/') ? clean : `${clean}/`;
+};
+
+const currentPath = normalizePath(Astro.url.pathname);
+const homePath = normalizePath(sitePath('/'));
+
+const isNavActive = (href: string) => {
+  const target = normalizePath(sitePath(href));
+  if (target === homePath) return currentPath === homePath;
+  return currentPath === target || currentPath.startsWith(target);
+};
 ---
-<header class="site-header container">
-  <a class="brand" href={sitePath('/')} aria-label={`${site.name} home`}>{site.name}</a>
-  <nav aria-label="主导航">
-    {navigation.map((item) => <a href={sitePath(item.href)}>{item.label}</a>)}
-  </nav>
-  <div class="header-actions">
-    {site.features.search && <a class="icon-action" href={sitePath('/search/')} aria-label="搜索"><Icon name="search" /></a>}
-    {site.features.favorites && <a class="icon-action" href={sitePath('/favorites/')} aria-label="收藏"><Icon name="bookmark" /></a>}
-    {site.features.theme && <button class="icon-action" data-theme-toggle aria-label="切换主题"><Icon name="theme" /></button>}
+<header class="site-header" data-site-header>
+  <div class="shell header-inner">
+    <a class="wordmark" href={sitePath('/')} aria-label={site.name} title={site.name}>
+      {site.shortName}<span aria-hidden="true"></span>
+    </a>
+
+    <nav id="site-nav" class="site-nav" aria-label={t.mainNav} data-nav-drawer>
+      {navigation.map((item) => (
+        <a
+          href={sitePath(item.href)}
+          aria-current={isNavActive(item.href) ? 'page' : undefined}
+        >
+          {item.label}
+        </a>
+      ))}
+      <a
+        class="nav-tags"
+        href={sitePath('/tags/')}
+        aria-current={isNavActive('/tags/') ? 'page' : undefined}
+      >
+        {t.tags}
+      </a>
+    </nav>
+
+    <div class="utility-controls" role="group" aria-label={t.siteSettings}>
+      {site.features.search && (
+        <a
+          class="utility-link"
+          href={sitePath('/search/')}
+          data-search-link
+          aria-label={t.searchHint}
+          title={t.searchHint}
+          aria-current={isNavActive('/search/') ? 'page' : undefined}
+        >
+          <Icon name="search" size="sm" />
+        </a>
+      )}
+
+      <a
+        class="utility-link tags-link"
+        href={sitePath('/tags/')}
+        aria-label={t.tags}
+        title={t.tags}
+        aria-current={isNavActive('/tags/') ? 'page' : undefined}
+      >
+        {t.tags}
+      </a>
+
+      {site.features.favorites && (
+        <a
+          class="utility-link"
+          href={sitePath('/favorites/')}
+          aria-label={t.favorites}
+          title={t.favorites}
+          aria-current={isNavActive('/favorites/') ? 'page' : undefined}
+        >
+          <Icon name="bookmark" size="sm" />
+        </a>
+      )}
+
+      {site.features.paletteSwitch && (
+        <button
+          type="button"
+          class="palette-toggle"
+          data-palette-toggle
+          data-label-editorial={t.palettes.editorial.name}
+          data-label-classic={t.palettes.classic.name}
+          data-full-editorial={t.palettes.editorial.full}
+          data-full-classic={t.palettes.classic.full}
+          data-prefix={t.paletteLabel}
+          aria-label={`${t.paletteLabel}：${t.palettes[defaultPalette].full}`}
+          title={`${t.paletteLabel}：${t.palettes[defaultPalette].full}`}
+          aria-pressed={defaultPalette === 'classic' ? 'true' : 'false'}
+        >
+          <span class="palette-dot" aria-hidden="true"></span>
+          <span data-palette-label>{t.palettes[defaultPalette].name}</span>
+        </button>
+      )}
+
+      {site.features.theme && (
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          data-to-dark={t.toDark}
+          data-to-light={t.toLight}
+          aria-label={t.theme}
+          title={t.theme}
+          aria-pressed="false"
+        >
+          <Icon name="theme" size="sm" />
+        </button>
+      )}
+
+      <button
+        type="button"
+        class="menu-toggle"
+        data-menu-toggle
+        data-menu-open={t.menuOpen}
+        data-menu-close={t.menuClose}
+        aria-expanded="false"
+        aria-controls="site-nav"
+        aria-label={t.menuOpen}
+      >
+        <Icon name="menu" size="sm" class="icon-menu" />
+        <Icon name="close" size="sm" class="icon-close" />
+      </button>
+    </div>
   </div>
 </header>
-<style>
-  .site-header { display:flex; align-items:center; gap:2rem; min-height:5rem; border-bottom:1px solid var(--line); }
-  .brand { font-weight:800; text-decoration:none; letter-spacing:-.04em; font-size:1.2rem; }
-  nav { display:flex; flex-wrap:wrap; gap:1rem; flex:1; }
-  nav a { color:var(--muted); text-decoration:none; font-size:.9rem; }
-  nav a:hover { color:var(--ink); }
-  .header-actions { display:flex; gap:.35rem; align-items:center; }
-  .icon-action { display:inline-grid; place-items:center; width:2.25rem; height:2.25rem; padding:0; border:1px solid transparent; border-radius:50%; background:transparent; color:var(--muted); text-decoration:none; cursor:pointer; transition:color .15s ease, border-color .15s ease, background .15s ease; }
-  .icon-action:hover { color:var(--ink); border-color:var(--line); background:var(--soft); }
-  @media (max-width: 58rem) { .site-header { flex-wrap:wrap; gap:.75rem 1rem; padding:1rem 0; } nav { order:3; flex-basis:100%; overflow-x:auto; flex-wrap:nowrap; padding-bottom:.25rem; } }
-</style>
+
 <script>
-  document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
-    const current = document.documentElement.dataset.theme;
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('fourfold-theme', next); } catch { /* storage may be disabled */ }
+  import { isValidPalette, resolveEffectiveTheme, togglePalette, toggleTheme } from '../../lib/theme';
+
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  const navDrawer = document.querySelector<HTMLElement>('[data-nav-drawer]');
+  const menuToggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+  const paletteToggle = document.querySelector<HTMLButtonElement>('[data-palette-toggle]');
+  const themeToggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const searchLink = document.querySelector<HTMLAnchorElement>('[data-search-link]');
+
+  const setDrawerOpen = (open: boolean) => {
+    if (!navDrawer || !menuToggle) return;
+    navDrawer.classList.toggle('is-open', open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+    const openLabel = menuToggle.dataset.menuOpen || 'Open menu';
+    const closeLabel = menuToggle.dataset.menuClose || 'Close menu';
+    menuToggle.setAttribute('aria-label', open ? closeLabel : openLabel);
+    if (open && header) {
+      header.classList.remove('is-hidden');
+    }
+  };
+
+  menuToggle?.addEventListener('click', () => {
+    const isOpen = navDrawer?.classList.contains('is-open') ?? false;
+    setDrawerOpen(!isOpen);
+  });
+
+  navDrawer?.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => setDrawerOpen(false));
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && navDrawer?.classList.contains('is-open')) {
+      setDrawerOpen(false);
+      menuToggle?.focus();
+      return;
+    }
+
+    if (
+      event.key === '/' &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      searchLink
+    ) {
+      const active = document.activeElement as HTMLElement | null;
+      const tag = active?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        active?.isContentEditable
+      ) {
+        return;
+      }
+      event.preventDefault();
+      window.location.href = searchLink.href;
+    }
+  });
+
+  const desktopQuery = window.matchMedia('(min-width: 961px)');
+  desktopQuery.addEventListener('change', (event) => {
+    if (event.matches) setDrawerOpen(false);
+  });
+
+  // Sticky scroll hide/show
+  const THRESHOLD = 8;
+  let lastY = window.scrollY;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!header) return;
+      if (navDrawer?.classList.contains('is-open')) return;
+      const currentY = window.scrollY;
+      if (currentY <= 64) {
+        header.classList.remove('is-hidden');
+        lastY = currentY;
+        return;
+      }
+      if (currentY - lastY > THRESHOLD) {
+        header.classList.add('is-hidden');
+        lastY = currentY;
+      } else if (lastY - currentY > THRESHOLD) {
+        header.classList.remove('is-hidden');
+        lastY = currentY;
+      }
+    },
+    { passive: true },
+  );
+
+  // Palette toggle state sync & click handler
+  const syncPaletteButton = (palette: string) => {
+    if (!paletteToggle) return;
+    const active = isValidPalette(palette) ? palette : 'editorial';
+    const labelEl = paletteToggle.querySelector<HTMLElement>('[data-palette-label]');
+    const shortName =
+      active === 'classic'
+        ? paletteToggle.dataset.labelClassic || '暖纸'
+        : paletteToggle.dataset.labelEditorial || '青墨';
+    const fullName =
+      active === 'classic'
+        ? paletteToggle.dataset.fullClassic || shortName
+        : paletteToggle.dataset.fullEditorial || shortName;
+    const prefix = paletteToggle.dataset.prefix || '';
+    if (labelEl) labelEl.textContent = shortName;
+    const labelText = prefix ? `${prefix}：${fullName}` : fullName;
+    paletteToggle.setAttribute('aria-label', labelText);
+    paletteToggle.setAttribute('title', labelText);
+    paletteToggle.setAttribute('aria-pressed', active === 'classic' ? 'true' : 'false');
+  };
+
+  syncPaletteButton(document.documentElement.dataset.palette || 'editorial');
+  paletteToggle?.addEventListener('click', () => {
+    const next = togglePalette();
+    syncPaletteButton(next);
+  });
+
+  // Theme toggle state sync & click handler
+  const syncThemeButton = (effective: 'light' | 'dark') => {
+    if (!themeToggle) return;
+    const label =
+      effective === 'dark'
+        ? themeToggle.dataset.toLight || 'Switch to light mode'
+        : themeToggle.dataset.toDark || 'Switch to dark mode';
+    themeToggle.setAttribute('aria-label', label);
+    themeToggle.setAttribute('title', label);
+    themeToggle.setAttribute('aria-pressed', effective === 'dark' ? 'true' : 'false');
+  };
+
+  syncThemeButton(resolveEffectiveTheme(document.documentElement.dataset.theme));
+  themeToggle?.addEventListener('click', () => {
+    const nextEffective = toggleTheme();
+    syncThemeButton(nextEffective);
   });
 </script>

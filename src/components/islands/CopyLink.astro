@@ -1,21 +1,89 @@
 ---
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
 import Icon from '../chrome/Icon.astro';
-const { url } = Astro.props;
+
+interface Props {
+  url: string;
+  class?: string;
+}
+
+const t = ui[site.locale];
+const { url, class: className } = Astro.props;
 ---
-<button class="copy" data-copy-link={url}><Icon name="copy" /><span data-copy-label>复制链接</span></button>
+<button
+  type="button"
+  class:list={['share-btn', 'copy', className]}
+  data-copy-link={url}
+  data-label-default={t.copyLink}
+  data-label-copied={t.copied}
+  data-label-failed={t.copyFailed}
+>
+  <Icon name="copy" size="sm" />
+  <span data-copy-label>{t.copyLink}</span>
+</button>
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((button) => button.addEventListener('click', async () => {
-    const url = button.getAttribute('data-copy-link') || location.href;
-    const label = button.querySelector<HTMLElement>('[data-copy-label]');
-    const original = label?.textContent ?? '复制链接';
-    try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
-      else throw new Error('Clipboard API unavailable');
-      if (label) label.textContent = '已复制';
-    } catch {
-      if (label) label.textContent = '复制失败';
+  async function copyTextWithFallback(value: string): Promise<void> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        return;
+      } catch {
+        // Fall back to execCommand when Clipboard API is blocked.
+      }
     }
-    window.setTimeout(() => { if (label) label.textContent = original; }, 1600);
-  }));
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    textarea.remove();
+    if (!ok) {
+      throw new Error('Clipboard copy failed');
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((button) => {
+    if (button.dataset.copyBound === 'true') return;
+    button.dataset.copyBound = 'true';
+
+    let resetTimer: number | undefined;
+
+    button.addEventListener('click', async () => {
+      const url = button.getAttribute('data-copy-link') || window.location.href;
+      const label = button.querySelector<HTMLElement>('[data-copy-label]');
+      const defaultText = button.dataset.labelDefault || '复制链接';
+      const copiedText = button.dataset.labelCopied || '已复制';
+      const failedText = button.dataset.labelFailed || '复制失败';
+      const live = document.getElementById('ux-live');
+
+      try {
+        await copyTextWithFallback(url);
+        if (label) label.textContent = copiedText;
+        button.classList.add('is-copied');
+        if (live) live.textContent = copiedText;
+      } catch {
+        if (label) label.textContent = failedText;
+        if (live) live.textContent = failedText;
+      }
+
+      if (resetTimer) window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        if (label) label.textContent = defaultText;
+        button.classList.remove('is-copied');
+      }, 1600);
+    });
+  });
 </script>
-<style>.copy { display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--line); border-radius:999px; background:none; padding:.45rem .8rem; cursor:pointer; }</style>
+<style>
+  .copy.is-copied {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+</style>

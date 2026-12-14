@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" fill="none">
+  <rect width="800" height="500" fill="#f8f9f8"/>
+
+  <!-- Subtle editorial grid -->
+  <g stroke="#e2e8e4" stroke-width="1">
+    <line x1="80" y1="0" x2="80" y2="500"/>
+    <line x1="280" y1="0" x2="280" y2="500"/>
+    <line x1="520" y1="0" x2="520" y2="500"/>
+    <line x1="720" y1="0" x2="720" y2="500"/>
+    <line x1="0" y1="80" x2="800" y2="80"/>
+    <line x1="0" y1="420" x2="800" y2="420"/>
+  </g>
+
+  <!-- Main publication frame -->
+  <rect x="80" y="64" width="640" height="372" rx="10" fill="#ffffff" stroke="#d5ded9" stroke-width="1.5"/>
+
+  <!-- Top masthead bar -->
+  <rect x="80" y="64" width="640" height="44" rx="10" fill="#edf4f0"/>
+  <rect x="80" y="98" width="640" height="10" fill="#edf4f0"/>
+  <line x1="80" y1="108" x2="720" y2="108" stroke="#d5ded9" stroke-width="1"/>
+  <circle cx="108" cy="86" r="5" fill="#0f7b5f"/>
+  <rect x="124" y="81" width="96" height="10" rx="2" fill="#1b211e"/>
+  <rect x="520" y="82" width="44" height="8" rx="2" fill="#1b211e" opacity="0.35"/>
+  <rect x="580" y="82" width="44" height="8" rx="2" fill="#1b211e" opacity="0.35"/>
+  <rect x="640" y="82" width="52" height="8" rx="2" fill="#0f7b5f" opacity="0.7"/>
+
+  <!-- Left column: Fourfold publication grid (2x2 quadrants) -->
+  <g>
+    <!-- Quadrant 1 (featured/active) -->
+    <rect x="108" y="132" width="168" height="128" rx="6" fill="#edf4f0" stroke="#0f7b5f" stroke-width="1.5"/>
+    <rect x="124" y="148" width="42" height="6" rx="2" fill="#0f7b5f"/>
+    <rect x="124" y="166" width="128" height="10" rx="2" fill="#1b211e"/>
+    <rect x="124" y="184" width="104" height="7" rx="2" fill="#1b211e" opacity="0.45"/>
+    <rect x="124" y="198" width="118" height="7" rx="2" fill="#1b211e" opacity="0.3"/>
+    <rect x="124" y="230" width="56" height="14" rx="7" fill="#0f7b5f" opacity="0.18"/>
+    <rect x="134" y="235" width="36" height="4" rx="2" fill="#0f7b5f"/>
+
+    <!-- Quadrant 2 -->
+    <rect x="292" y="132" width="168" height="128" rx="6" fill="#f8f9f8" stroke="#d5ded9" stroke-width="1.2"/>
+    <rect x="308" y="148" width="36" height="6" rx="2" fill="#1b211e" opacity="0.45"/>
+    <rect x="308" y="166" width="120" height="10" rx="2" fill="#1b211e" opacity="0.85"/>
+    <rect x="308" y="184" width="132" height="7" rx="2" fill="#1b211e" opacity="0.35"/>
+    <rect x="308" y="198" width="96" height="7" rx="2" fill="#1b211e" opacity="0.25"/>
+    <rect x="308" y="232" width="44" height="10" rx="5" fill="#d5ded9"/>
+
+    <!-- Quadrant 3 -->
+    <rect x="108" y="276" width="168" height="128" rx="6" fill="#f8f9f8" stroke="#d5ded9" stroke-width="1.2"/>
+    <rect x="124" y="292" width="48" height="6" rx="2" fill="#1b211e" opacity="0.45"/>
+    <rect x="124" y="310" width="116" height="10" rx="2" fill="#1b211e" opacity="0.85"/>
+    <rect x="124" y="328" width="128" height="7" rx="2" fill="#1b211e" opacity="0.35"/>
+    <rect x="124" y="342" width="88" height="7" rx="2" fill="#1b211e" opacity="0.25"/>
+    <rect x="124" y="376" width="52" height="10" rx="5" fill="#d5ded9"/>
+
+    <!-- Quadrant 4 -->
+    <rect x="292" y="276" width="168" height="128" rx="6" fill="#f8f9f8" stroke="#d5ded9" stroke-width="1.2"/>
+    <rect x="308" y="292" width="40" height="6" rx="2" fill="#0f7b5f" opacity="0.7"/>
+    <rect x="308" y="310" width="126" height="10" rx="2" fill="#1b211e" opacity="0.85"/>
+    <rect x="308" y="328" width="110" height="7" rx="2" fill="#1b211e" opacity="0.35"/>
+    <rect x="308" y="342" width="124" height="7" rx="2" fill="#1b211e" opacity="0.25"/>
+    <rect x="308" y="376" width="48" height="10" rx="5" fill="#edf4f0" stroke="#0f7b5f" stroke-width="1"/>
+  </g>
+
+  <!-- Right column: Thread-and-node reading path -->
+  <rect x="488" y="132" width="204" height="272" rx="8" fill="#edf4f0" opacity="0.65" stroke="#d5ded9" stroke-width="1.2"/>
+  <rect x="512" y="152" width="84" height="7" rx="2" fill="#1b211e" opacity="0.55"/>
+
+  <!-- Vertical reading thread -->
+  <path d="M532 192 L532 364" stroke="#0f7b5f" stroke-width="2" stroke-dasharray="4 4"/>
+  <!-- Cross link from grid to reading path -->
+  <path d="M460 196 C482 196, 494 192, 520 192" stroke="#0f7b5f" stroke-width="1.75"/>
+  <path d="M460 340 C482 340, 494 306, 520 306" stroke="#1b211e" stroke-width="1.2" opacity="0.35"/>
+
+  <!-- Node 1 -->
+  <circle cx="532" cy="192" r="9" fill="#0f7b5f"/>
+  <circle cx="532" cy="192" r="3.5" fill="#f8f9f8"/>
+  <rect x="554" y="182" width="112" height="8" rx="2" fill="#1b211e"/>
+  <rect x="554" y="196" width="84" height="6" rx="2" fill="#1b211e" opacity="0.4"/>
+
+  <!-- Node 2 -->
+  <circle cx="532" cy="249" r="8" fill="#f8f9f8" stroke="#0f7b5f" stroke-width="2.5"/>
+  <rect x="554" y="239" width="98" height="8" rx="2" fill="#1b211e" opacity="0.85"/>
+  <rect x="554" y="253" width="114" height="6" rx="2" fill="#1b211e" opacity="0.35"/>
+
+  <!-- Node 3 -->
+  <circle cx="532" cy="306" r="8" fill="#f8f9f8" stroke="#0f7b5f" stroke-width="2.5"/>
+  <rect x="554" y="296" width="108" height="8" rx="2" fill="#1b211e" opacity="0.85"/>
+  <rect x="554" y="310" width="76" height="6" rx="2" fill="#1b211e" opacity="0.35"/>
+
+  <!-- Node 4 -->
+  <circle cx="532" cy="364" r="9" fill="#1b211e"/>
+  <circle cx="532" cy="364" r="3.5" fill="#edf4f0"/>
+  <rect x="554" y="354" width="90" height="8" rx="2" fill="#1b211e"/>
+  <rect x="554" y="368" width="102" height="6" rx="2" fill="#0f7b5f" opacity="0.7"/>
+</svg>

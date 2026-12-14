@@ -1,46 +1,728 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostCard from '../components/blog/PostCard.astro';
-import { getPublishedWriting, getPublishedCollection, byDate, projectPath, researchPath } from '../lib/content';
-import { site } from '../data/site';
-import { sitePath } from '../lib/urls';
 import Icon from '../components/chrome/Icon.astro';
+import { site } from '../data/site';
+import { ui } from '../data/i18n';
+import {
+  byDate,
+  columnPath,
+  formatIsoDate,
+  getPublishedCollection,
+  getPublishedWriting,
+  lastUpdatedDate,
+  projectPath,
+  researchPath,
+  writingPath,
+  type Writing,
+} from '../lib/content';
+import { readingMinutes } from '../lib/reading-time';
+import {
+  getProjectPreview,
+  getRepoDisplayPath,
+  getWebsiteLabel,
+  groupProjects,
+} from '../lib/project-meta';
+import { formatVersionLabel, getResearchTrack } from '../lib/research-meta';
+import { assetPath, sitePath } from '../lib/urls';
+
+const t = ui[site.locale];
+
 const writing = await getPublishedWriting();
 const featured = writing.filter((entry) => entry.data.featured).slice(0, 4);
 const recent = writing.slice(0, 5);
-const projects = byDate(await getPublishedCollection('projects')).slice(0, 2);
-const research = byDate(await getPublishedCollection('research')).slice(0, 2);
+
+const columns = (await getPublishedCollection('columns')).sort((a, b) => a.data.order - b.data.order);
+const columnGroups = columns.map((col) => {
+  const posts = writing
+    .filter((entry) => entry.data.column === col.data.title)
+    .sort(
+      (a, b) =>
+        (a.data.columnOrder ?? Number.MAX_SAFE_INTEGER) -
+          (b.data.columnOrder ?? Number.MAX_SAFE_INTEGER) ||
+        a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf(),
+    );
+  return { column: col, posts };
+});
+
+interface PathPoint {
+  x: number;
+  y: number;
+  entry?: Writing;
+}
+
+function buildSmoothSvgPath(points: PathPoint[]): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  const segments: string[] = [`M ${points[0].x} ${points[0].y}`];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    const midX = Math.round((a.x + b.x) / 2);
+    segments.push(`C ${midX} ${a.y}, ${midX} ${b.y}, ${b.x} ${b.y}`);
+  }
+  return segments.join(' ');
+}
+
+function computeHeroPaths(
+  groups: typeof columnGroups,
+  width: number,
+  startX: number,
+  endX: number,
+  baseOffset: number,
+  stepY: number,
+  amplitude: number,
+) {
+  const source = groups.length > 0 ? groups : [{ column: null, posts: [] as Writing[] }];
+  return source.map((group, colIndex) => {
+    const baseY = baseOffset + (colIndex % 4) * stepY;
+    const count = group.posts.length;
+    const nodes: PathPoint[] = group.posts.map((entry, idx) => {
+      const ratio = (idx + 0.65) / (count + 0.65);
+      const x = Math.round(startX + ratio * (endX - startX));
+      const wave = Math.round(Math.sin((idx + 1) * 1.15 + colIndex * 1.65) * amplitude);
+      return { x, y: baseY + wave, entry };
+    });
+
+    const leadX = Math.max(0, startX - Math.round(width * 0.14));
+    const tailX = Math.min(width, endX + Math.round(width * 0.05));
+    const tailOffset = colIndex % 2 === 0 ? -Math.round(amplitude * 0.55) : Math.round(amplitude * 0.55);
+
+    const anchorPoints: PathPoint[] = [
+      { x: leadX, y: baseY },
+      ...(nodes.length > 0
+        ? nodes
+        : [
+            { x: Math.round((startX + endX) / 2), y: baseY + tailOffset },
+          ]),
+      { x: tailX, y: baseY + tailOffset },
+    ];
+
+    return {
+      d: buildSmoothSvgPath(anchorPoints),
+      nodes: nodes.filter((node): node is PathPoint & { entry: Writing } => Boolean(node.entry)),
+    };
+  });
+}
+
+const wideHeroPaths = computeHeroPaths(columnGroups, 1200, 360, 1140, 105, 86, 28);
+const narrowHeroPaths = computeHeroPaths(columnGroups, 600, 50, 550, 235, 62, 18);
+
+const projectEntries = byDate(await getPublishedCollection('projects'));
+const grouped = groupProjects(projectEntries);
+const homeProjects = grouped.primaryProjects.slice(0, 3);
+
+const research = byDate(await getPublishedCollection('research'));
+const homeResearch = research.slice(0, 3);
 ---
 <BaseLayout>
-  <section class="hero container">
-    <p class="eyebrow">Personal publication</p>
-    <h1>{site.name}</h1>
-    <p class="lede">{site.description}</p>
-    <p class="author">{site.author.name} · {site.author.bio}</p>
+  <section class="home-hero-band">
+    <div class="hero-paths" aria-hidden="true">
+      <svg class="hero-paths-wide" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice">
+        {wideHeroPaths.map((line) => (
+          <g>
+            <path d={line.d} fill="none" stroke="currentColor" stroke-width="1.4" data-draw style="--path-length: 640" />
+            {line.nodes.map((node) => (
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r="4.5"
+                class="hero-path-node"
+                data-read-path={writingPath(node.entry)}
+              />
+            ))}
+          </g>
+        ))}
+      </svg>
+      <svg class="hero-paths-narrow" viewBox="0 0 600 480" preserveAspectRatio="xMidYMid slice">
+        {narrowHeroPaths.map((line) => (
+          <g>
+            <path d={line.d} fill="none" stroke="currentColor" stroke-width="1.35" data-draw style="--path-length: 640" />
+            {line.nodes.map((node) => (
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r="4"
+                class="hero-path-node"
+                data-read-path={writingPath(node.entry)}
+              />
+            ))}
+          </g>
+        ))}
+      </svg>
+    </div>
+
+    <div class="home-hero shell">
+      <div class="home-hero-copy">
+        <p class="eyebrow">Personal publication</p>
+        <h1>{site.name}</h1>
+        <p class="lede">{site.description}</p>
+        <p class="muted home-hero-author">{site.author.name} · {site.author.bio}</p>
+        <div class="home-hero-actions">
+          <a class="btn btn-primary" href={sitePath('/start/')}>
+            <span>{t.startHere}</span>
+            <Icon name="arrowRight" size="sm" />
+          </a>
+          <a class="btn btn-secondary" href={sitePath('/about/')}>
+            <span>{t.aboutSite}</span>
+            <Icon name="arrowRight" size="sm" />
+          </a>
+        </div>
+      </div>
+
+      <aside class="reading-panel" aria-label={t.readingPaths}>
+        <div class="reading-panel-head">
+          <p class="eyebrow">{t.readingPaths}</p>
+          <a class="text-link mono" href={sitePath('/columns/')}>
+            <span>{columns.length}</span>
+            <Icon name="arrowRight" size="sm" />
+          </a>
+        </div>
+
+        {columnGroups.length > 0 ? (
+          <ul class="reading-panel-list">
+            {columnGroups.map(({ column, posts }) => (
+              <li class="reading-panel-group">
+                <div class="reading-panel-col">
+                  <a class="reading-panel-col-link" href={columnPath(column)}>
+                    {column.data.title}
+                  </a>
+                  <span class="meta mono">{posts.length} 篇</span>
+                </div>
+                {posts.length > 0 && (
+                  <ol class="path-thread reading-panel-chapters">
+                    {posts.slice(0, 4).map((post) => {
+                      const href = writingPath(post);
+                      return (
+                        <li data-read-path={href}>
+                          <a href={href}>
+                            <span class="thread-node" aria-hidden="true"></span>
+                            <span class="reading-panel-chapter-title">{post.data.title}</span>
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="muted">{t.writing.summary(writing.length)}</p>
+        )}
+
+        <div class="reading-panel-foot">
+          <a class="text-link" href={sitePath('/tags/')}>
+            <span>{t.tags}</span>
+            <Icon name="arrowRight" size="sm" />
+          </a>
+          {site.features.search && (
+            <a class="text-link" href={sitePath('/search/')}>
+              <Icon name="search" size="sm" />
+              <span>{t.search}</span>
+            </a>
+          )}
+        </div>
+      </aside>
+    </div>
   </section>
-  <section class="container">
-    <div class="section-heading"><h2><span>01 /</span> 写作</h2><a href={sitePath('/writing/')}>全部 {writing.length} 篇 <Icon name="arrowRight" size="sm" /></a></div>
-    {featured.length > 0 && <><p class="eyebrow sub">精选</p><div class="list">{featured.map((entry) => <PostCard entry={entry} />)}</div></>}
-    <p class="eyebrow sub">最近更新</p><div class="list">{recent.map((entry) => <PostCard entry={entry} />)}</div>
+
+  <section class="home-list-section shell">
+    <div class="section-header">
+      <div class="section-title-group">
+        <h2>写作</h2>
+        <span class="mono muted">{writing.length}</span>
+      </div>
+      <a class="text-link" href={sitePath('/writing/')}>
+        <span>{t.allWriting}</span>
+        <Icon name="arrowRight" size="sm" />
+      </a>
+    </div>
+
+    {featured.length > 0 && (
+      <div class="home-writing-block">
+        <p class="eyebrow home-sub-label">{t.featured}</p>
+        <div class="entry-list">
+          {featured.map((entry) => <PostCard entry={entry} />)}
+        </div>
+      </div>
+    )}
+
+    <div class="home-writing-block">
+      <p class="eyebrow home-sub-label">{t.recent}</p>
+      <div class="entry-list">
+        {recent.map((entry) => <PostCard entry={entry} />)}
+      </div>
+    </div>
   </section>
-  <section class="container split">
-    <div><div class="section-heading"><h2><span>02 /</span> 项目</h2><a href={sitePath('/projects/')}>查看全部 <Icon name="arrowRight" size="sm" /></a></div>{projects.map((entry) => <article><p class="eyebrow">{entry.data.status}</p><h3><a href={projectPath(entry)}>{entry.data.title}</a></h3><p>{entry.data.description}</p></article>)}</div>
-    <div><div class="section-heading"><h2><span>03 /</span> 研究</h2><a href={sitePath('/research/')}>查看全部 <Icon name="arrowRight" size="sm" /></a></div>{research.map((entry) => <article><p class="eyebrow">{entry.data.kind} · v{entry.data.version}</p><h3><a href={researchPath(entry)}>{entry.data.title}</a></h3><p>{entry.data.description}</p></article>)}</div>
+
+  <section class="home-list-section shell">
+    <div class="section-header">
+      <div class="section-title-group">
+        <h2>项目</h2>
+        <span class="mono muted">{grouped.primaryProjects.length}</span>
+      </div>
+      <a class="text-link" href={sitePath('/projects/')}>
+        <span>{t.allProjects}</span>
+        <Icon name="arrowRight" size="sm" />
+      </a>
+    </div>
+
+    <div class="home-project-grid">
+      {homeProjects.map((item) => {
+        const entry = item.entry;
+        const preview = getProjectPreview(entry);
+        const repoPath = getRepoDisplayPath(entry.data.repositoryUrl);
+        const href = projectPath(entry);
+        const updatedIso = formatIsoDate(lastUpdatedDate(entry));
+        const statusLabel = t.projects.status[entry.data.status];
+        return (
+          <article class="project-card home-project-card">
+            {preview ? (
+              <div class:list={['project-card-media', { 'is-diagram': preview.isSvg }]}>
+                <img src={assetPath(preview.src)} alt={preview.alt} loading="eager" decoding="async" />
+              </div>
+            ) : (
+              <div class="project-card-monogram" aria-hidden="true">
+                <span class="project-monogram-thread">
+                  <span class="thread-node is-read"></span>
+                  <span class="project-monogram-line"></span>
+                  <span class="thread-node"></span>
+                </span>
+                <span class="project-monogram-label mono">{repoPath ?? entry.data.title}</span>
+              </div>
+            )}
+
+            <div class="project-card-body">
+              <div class="project-card-meta">
+                <span class="project-status-badge mono" data-status={entry.data.status}>{statusLabel}</span>
+                <time class="meta mono" datetime={updatedIso}>{updatedIso}</time>
+              </div>
+              <h3>
+                <a class="project-card-link" href={href}>{entry.data.title}</a>
+              </h3>
+              <p class="project-card-desc">{entry.data.description}</p>
+              {(entry.data.externalUrl || entry.data.repositoryUrl) && (
+                <div class="project-card-actions">
+                  {entry.data.externalUrl && (
+                    <a
+                      class="text-link"
+                      href={entry.data.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{getWebsiteLabel(entry.data.externalUrl, site.locale)}</span>
+                      <Icon name="arrowUpRight" size="sm" />
+                    </a>
+                  )}
+                  {entry.data.repositoryUrl && (
+                    <a
+                      class="text-link"
+                      href={entry.data.repositoryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{t.projects.sourceCode}</span>
+                      <Icon name="arrowUpRight" size="sm" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
   </section>
-  <section class="start container"><p class="eyebrow">04 / 从这里开始</p><h2>不确定从哪里读起？</h2><p>按问题、主题和阅读顺序找到适合自己的入口。</p><a href={sitePath('/start/')}>打开阅读地图 <Icon name="arrowRight" size="sm" /></a></section>
+
+  <section class="home-list-section shell">
+    <div class="section-header">
+      <div class="section-title-group">
+        <h2>研究</h2>
+        <span class="mono muted">{research.length}</span>
+      </div>
+      <a class="text-link" href={sitePath('/research/')}>
+        <span>{t.allResearch}</span>
+        <Icon name="arrowRight" size="sm" />
+      </a>
+    </div>
+
+    <div class="entry-list">
+      {homeResearch.map((entry) => {
+        const href = researchPath(entry);
+        const version = formatVersionLabel(entry.data.version);
+        const track = getResearchTrack(entry);
+        const statusLabel = t.research.status[entry.data.status ?? 'working-paper'];
+        const minutes = readingMinutes(entry.body, entry.data.locale);
+        const updatedIso = formatIsoDate(lastUpdatedDate(entry));
+        return (
+          <article class="row-entry home-research-row">
+            <div class="research-row-left">
+              <span class="research-version mono">{version}</span>
+              <time class="meta mono" datetime={updatedIso}>{updatedIso}</time>
+            </div>
+            <div class="research-row-body">
+              <div class="status-line">
+                <span>{track}</span>
+                <span aria-hidden="true">·</span>
+                <span>{statusLabel}</span>
+              </div>
+              <h3>
+                <a href={href}>{entry.data.title}</a>
+              </h3>
+              <p class="research-row-desc">{entry.data.description}</p>
+            </div>
+            <span class="research-row-aside mono">
+              <span>{minutes} {t.minutes}</span>
+              <Icon name="arrowRight" size="sm" />
+            </span>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="home-list-section shell">
+    <div class="home-callout-card">
+      <div class="home-callout-copy">
+        <p class="eyebrow">{t.startHere}</p>
+        <h2>不确定从哪里读起？</h2>
+        <p class="muted">按专栏顺序、标签主题或站内搜索，找到适合自己的阅读入口。</p>
+      </div>
+      <a class="btn btn-primary" href={sitePath('/start/')}>
+        <span>打开阅读地图</span>
+        <Icon name="arrowRight" size="sm" />
+      </a>
+    </div>
+  </section>
 </BaseLayout>
+
 <style>
-  .hero { padding:clamp(4rem,10vw,9rem) 0 5rem; }
-  .hero h1 { font-size:clamp(4rem,15vw,10rem); line-height:.85; margin:.5rem 0 1.5rem; letter-spacing:-.08em; }
-  .lede { font-size:clamp(1.4rem,3vw,2.2rem); max-width:45rem; line-height:1.25; }
-  .author { color:var(--muted); max-width:40rem; }
-  .section-heading span { color:var(--accent); font-size:.8rem; font-family:ui-monospace,monospace; }
-  .sub { margin-top:2rem; }
-  .split { display:grid; grid-template-columns:1fr 1fr; gap:4rem; }
-  .split article { border-bottom:1px solid var(--line); padding:1.3rem 0; }
-  .split h3 { margin:.2rem 0; font-size:1.3rem; }
-  .split p:last-child { color:var(--muted); }
-  .start { margin-top:5rem; padding:3rem 0; border-block:1px solid var(--line); }
-  .start h2 { font-size:clamp(2rem,5vw,4rem); margin:.4rem 0; letter-spacing:-.05em; }
-  @media(max-width:48rem){.split{grid-template-columns:1fr;gap:0}.hero{padding-top:4rem}}
+  .hero-path-node {
+    fill: var(--band);
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    transition: fill 0.2s ease;
+  }
+
+  .hero-path-node.is-read {
+    fill: var(--accent);
+  }
+
+  .home-hero-copy .lede {
+    margin: 0;
+    max-width: 38rem;
+    font-size: clamp(1.06rem, 1.8vw, 1.24rem);
+    line-height: 1.55;
+    color: var(--body);
+  }
+
+  .home-hero-author {
+    margin: 0.95rem 0 0;
+    max-width: 38rem;
+    font-size: 0.92rem;
+    line-height: 1.6;
+  }
+
+  .reading-panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .reading-panel-head .eyebrow {
+    margin: 0;
+  }
+
+  .reading-panel-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 1.15rem;
+  }
+
+  .reading-panel-col {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .reading-panel-col-link {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 1.02rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .reading-panel-col-link:hover {
+    color: var(--accent);
+  }
+
+  .reading-panel-chapters {
+    list-style: none;
+    margin: 0;
+    display: grid;
+    gap: 0.38rem;
+  }
+
+  .reading-panel-chapters li {
+    position: relative;
+  }
+
+  .reading-panel-chapters a {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.86rem;
+    color: var(--muted);
+    text-decoration: none;
+    line-height: 1.4;
+    transition: color 0.15s ease;
+  }
+
+  .reading-panel-chapters a:hover,
+  .reading-panel-chapters li.is-read a {
+    color: var(--ink);
+  }
+
+  .reading-panel-chapters .thread-node {
+    position: absolute;
+    left: -1.35rem;
+    top: 0.42rem;
+  }
+
+  .reading-panel-chapter-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reading-panel-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-top: 1.15rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .reading-panel-foot .text-link {
+    font-size: 0.84rem;
+  }
+
+  .section-title-group {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.65rem;
+  }
+
+  .home-writing-block + .home-writing-block {
+    margin-top: 2rem;
+  }
+
+  .home-sub-label {
+    margin-bottom: 0.65rem;
+  }
+
+  .home-project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1.25rem;
+  }
+
+  @media (min-width: 821px) {
+    .home-project-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .home-project-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .project-card-media.is-diagram {
+    padding: 0.65rem;
+    background: var(--paper-strong);
+  }
+
+  .project-card-media.is-diagram img {
+    object-fit: contain;
+  }
+
+  .home-project-card .project-card-monogram {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    padding: 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .project-monogram-thread {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .project-monogram-line {
+    width: 3.5rem;
+    height: var(--thread-w);
+    background: var(--line-strong);
+  }
+
+  .project-monogram-label {
+    font-size: 0.82rem;
+    color: var(--ink);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .project-card-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 1.15rem 1.25rem 1.25rem;
+  }
+
+  .project-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .project-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.55rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--band-line);
+    background: var(--band);
+    color: var(--accent-strong);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .project-card-body h3 {
+    margin: 0.1rem 0 0;
+    font-size: 1.18rem;
+    line-height: 1.3;
+  }
+
+  .project-card-link {
+    text-decoration: none;
+    color: var(--ink);
+  }
+
+  .project-card-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .home-project-card:hover .project-card-link {
+    color: var(--accent);
+  }
+
+  .project-card-desc {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  .project-card-actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    margin-top: auto;
+    padding-top: 0.55rem;
+  }
+
+  .project-card-actions .text-link {
+    font-size: 0.84rem;
+  }
+
+  .home-research-row {
+    grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .research-row-left {
+    display: grid;
+    gap: 0.22rem;
+    padding-top: 0.15rem;
+  }
+
+  .research-version {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.82rem;
+  }
+
+  .research-row-body {
+    min-width: 0;
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .research-row-desc {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .research-row-aside {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    padding-top: 0.22rem;
+  }
+
+  .home-callout-copy h2 {
+    margin: 0 0 0.45rem;
+    font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+    letter-spacing: -0.025em;
+  }
+
+  .home-callout-copy p:last-child {
+    margin: 0;
+    max-width: 38rem;
+  }
+
+  @media (max-width: 640px) {
+    .home-research-row {
+      grid-template-columns: 1fr;
+      gap: 0.35rem;
+    }
+
+    .research-row-left {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+    }
+  }
 </style>
+

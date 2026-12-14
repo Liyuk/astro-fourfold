@@ -4,8 +4,14 @@ description: "这个仓库本身：静态优先的个人出版物主题，带写
 locale: zh-cn
 translationKey: project-fourfold
 publishedAt: 2026-08-20
+updatedAt: 2026-12-14
 status: active
 type: theme
+highlight: '双配色 · 静态出版'
+hero:
+  src: /projects/fourfold-preview.svg
+  alt: Fourfold 个人出版物主题的首页与阅读路径示意图
+relatedResearch: [static-boundaries]
 tags: [Astro, 发布, 个人出版]
 featured: true
 externalUrl: https://liyuk.github.io/astro-fourfold/

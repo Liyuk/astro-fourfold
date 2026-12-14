@@ -1,11 +1,504 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import ReadingProgress from '../../../../components/blog/ReadingProgress.astro';
+import TableOfContents from '../../../../components/blog/TableOfContents.astro';
 import TagList from '../../../../components/blog/TagList.astro';
 import Icon from '../../../../components/chrome/Icon.astro';
-import { getPublishedCollection } from '../../../../lib/content';
-export async function getStaticPaths(){ const entries=await getPublishedCollection('research'); return entries.map((entry)=>{const d=entry.data.publishedAt;return {params:{year:String(d.getFullYear()),month:String(d.getMonth()+1).padStart(2,'0'),slug:entry.id.replace(/^.*\//,'').replace(/\.(md|mdx)$/,'')},props:{entry}}}); }
-const {entry}=Astro.props; const {Content}=await render(entry);
+import DiagramLightbox from '../../../../components/islands/DiagramLightbox.astro';
+import ShareRow from '../../../../components/islands/ShareRow.astro';
+import { ui } from '../../../../data/i18n';
+import { site } from '../../../../data/site';
+import {
+  byDate,
+  formatIsoDate,
+  getPublishedCollection,
+  lastUpdatedDate,
+  projectPath,
+  researchPath,
+  slugFromId,
+} from '../../../../lib/content';
+import { readingMinutes } from '../../../../lib/reading-time';
+import {
+  buildBibtexCitation,
+  buildPlainCitation,
+  formatVersionLabel,
+  getResearchTrack,
+  type ResearchStatus,
+} from '../../../../lib/research-meta';
+
+export async function getStaticPaths() {
+  const entries = await getPublishedCollection('research');
+  return entries.map((entry) => {
+    const d = entry.data.publishedAt;
+    return {
+      params: {
+        year: String(d.getUTCFullYear()),
+        month: String(d.getUTCMonth() + 1).padStart(2, '0'),
+        slug: slugFromId(entry.id),
+      },
+      props: { entry },
+    };
+  });
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const t = ui[site.locale];
+
+const allResearch = byDate(await getPublishedCollection('research'));
+const index = allResearch.findIndex((item) => item.id === entry.id);
+const previous = index >= 0 ? allResearch[index + 1] : undefined;
+const next = index > 0 ? allResearch[index - 1] : undefined;
+
+const allProjects = await getPublishedCollection('projects');
+const projectsBySlug = new Map(allProjects.map((item) => [slugFromId(item.id), item]));
+const pairedProjects = (entry.data.relatedProjects ?? [])
+  .map((slug) => projectsBySlug.get(slug))
+  .filter((item): item is (typeof allProjects)[number] => Boolean(item));
+
+const status: ResearchStatus = entry.data.status ?? 'working-paper';
+const statusLabel = t.research.status[status];
+const track = getResearchTrack(entry);
+const versionLabel = formatVersionLabel(entry.data.version);
+const versionDate = lastUpdatedDate(entry);
+const minutes = readingMinutes(entry.body, entry.data.locale);
+
+const canonicalUrl = entry.data.canonical ?? new URL(Astro.url.pathname, site.url).toString();
+const siteMeta = { name: site.name, authorName: site.author.name };
+const plainCitation = buildPlainCitation(entry, canonicalUrl, siteMeta, entry.data.locale);
+const bibtexCitation = buildBibtexCitation(entry, canonicalUrl, siteMeta);
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'ScholarlyArticle',
+  headline: entry.data.title,
+  description: entry.data.description,
+  version: versionLabel,
+  datePublished: entry.data.publishedAt.toISOString(),
+  dateModified: versionDate.toISOString(),
+  author: { '@type': 'Person', name: site.author.name },
+  publisher: { '@type': 'Organization', name: site.name },
+  mainEntityOfPage: canonicalUrl,
+};
+
+const pageTitle = `${entry.data.seoTitle ?? entry.data.title} · ${site.shortName}`;
 ---
-<BaseLayout title={`${entry.data.title} · Fourfold`} description={entry.data.description} canonical={entry.data.canonical} image={entry.data.ogImage}><article class="article narrow"><p class="eyebrow">{entry.data.kind} · v{entry.data.version}</p><h1>{entry.data.title}</h1><p class="dek">{entry.data.description}</p><TagList tags={entry.data.tags}/><div class="prose"><Content/></div>{(entry.data.paperUrl||entry.data.codeUrl)&&<p class="outlinks">{entry.data.paperUrl&&<a href={entry.data.paperUrl} rel="noopener noreferrer">论文 <Icon name="arrowUpRight" size="sm" /></a>}{entry.data.codeUrl&&<a href={entry.data.codeUrl} rel="noopener noreferrer">代码 <Icon name="arrowUpRight" size="sm" /></a>}</p>}</article></BaseLayout>
-<style>.article{padding:5rem 0}.article h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.dek{font-size:1.3rem;color:var(--muted)}.outlinks{display:flex;flex-wrap:wrap;gap:1.2rem;margin-top:2rem}.outlinks a{color:var(--accent)}</style>
+<BaseLayout
+  title={pageTitle}
+  description={entry.data.description}
+  canonical={entry.data.canonical}
+  image={entry.data.ogImage}
+  type="article"
+  structuredData={structuredData}
+  readTrack={true}
+>
+  <ReadingProgress />
+
+  <article class="article shell">
+    <header class="paper-header">
+      <div class="paper-meta-row">
+        <div class:list={['version-thread', 'mono', { 'is-open': status === 'in-progress' }]}>
+          <span class="version-pill">
+            <span class="thread-node" aria-hidden="true"></span>
+            <strong class="version-code">{versionLabel}</strong>
+          </span>
+          <span class="paper-status">{statusLabel}</span>
+          <span>·</span>
+          <span>{track}</span>
+          <span>·</span>
+          <span>
+            {t.research.versionDate}{' '}
+            <time datetime={versionDate.toISOString()}>{formatIsoDate(versionDate)}</time>
+          </span>
+          <span>·</span>
+          <span>{minutes} {t.minutes}</span>
+        </div>
+      </div>
+
+      <h1>{entry.data.title}</h1>
+
+      <section class="paper-abstract" aria-label={t.research.abstractLabel}>
+        <p class="eyebrow">{t.research.abstractLabel}</p>
+        <p class="abstract-text">{entry.data.description}</p>
+      </section>
+
+      {(entry.data.paperUrl || entry.data.codeUrl || pairedProjects.length > 0) && (
+        <div class="paper-actions">
+          {entry.data.paperUrl && (
+            <a
+              class="btn btn-primary"
+              href={entry.data.paperUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{t.research.fullPaper}</span>
+              <Icon name="arrowUpRight" size="sm" />
+            </a>
+          )}
+          {entry.data.codeUrl && (
+            <a
+              class="btn btn-secondary"
+              href={entry.data.codeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{t.research.codeAndData}</span>
+              <Icon name="arrowUpRight" size="sm" />
+            </a>
+          )}
+          {pairedProjects.map((proj) => (
+            <a class="paired-project-pill" href={projectPath(proj)}>
+              <span>{t.research.pairedProjects}: {proj.data.title}</span>
+              <Icon name="arrowRight" size="sm" />
+            </a>
+          ))}
+        </div>
+      )}
+
+      <TagList tags={entry.data.tags} />
+
+      <details class="paper-cite">
+        <summary>{t.research.cite}</summary>
+        <div class="cite-grid">
+          <div class="cite-block">
+            <div class="cite-head">
+              <span class="mono muted">{t.research.citePlain}</span>
+              <button
+                type="button"
+                class="cite-copy-btn mono"
+                data-cite-copy={plainCitation}
+                data-label-default={t.research.copyCitation}
+                data-label-copied={t.research.citationCopied}
+                data-label-failed={t.copyFailed}
+              >
+                <Icon name="copy" size="sm" />
+                <span data-cite-copy-label>{t.research.copyCitation}</span>
+              </button>
+            </div>
+            <p class="cite-plain">{plainCitation}</p>
+          </div>
+
+          <div class="cite-block">
+            <div class="cite-head">
+              <span class="mono muted">{t.research.citeBibtex}</span>
+              <button
+                type="button"
+                class="cite-copy-btn mono"
+                data-cite-copy={bibtexCitation}
+                data-label-default={t.research.copyCitation}
+                data-label-copied={t.research.citationCopied}
+                data-label-failed={t.copyFailed}
+              >
+                <Icon name="copy" size="sm" />
+                <span data-cite-copy-label>{t.research.copyCitation}</span>
+              </button>
+            </div>
+            <pre class="cite-bibtex"><code>{bibtexCitation}</code></pre>
+          </div>
+        </div>
+      </details>
+    </header>
+
+    <div class="article-layout">
+      <TableOfContents headings={headings} />
+      <div class="prose">
+        <Content />
+      </div>
+    </div>
+
+    <DiagramLightbox />
+
+    <ShareRow
+      title={entry.data.title}
+      url={canonicalUrl}
+      path={Astro.url.pathname}
+      type="研究"
+      date={formatIsoDate(entry.data.publishedAt)}
+    />
+
+    {(previous || next) && (
+      <nav class="post-pagination" aria-label={t.allResearch}>
+        <div class="pagination-item">
+          {previous && (
+            <>
+              <span class="pagination-label mono">{t.previous}</span>
+              <a href={researchPath(previous)}>{previous.data.title}</a>
+            </>
+          )}
+        </div>
+        <div class="pagination-item is-next">
+          {next && (
+            <>
+              <span class="pagination-label mono">{t.next}</span>
+              <a href={researchPath(next)}>{next.data.title}</a>
+            </>
+          )}
+        </div>
+      </nav>
+    )}
+  </article>
+</BaseLayout>
+
+<script>
+  async function copyCiteWithFallback(value: string): Promise<void> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        return;
+      } catch {
+        // Fall back to execCommand when Clipboard API is unavailable.
+      }
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    textarea.remove();
+    if (!ok) {
+      throw new Error('Clipboard copy failed');
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-cite-copy]').forEach((button) => {
+    if (button.dataset.citeBound === 'true') return;
+    button.dataset.citeBound = 'true';
+
+    let resetTimer: number | undefined;
+
+    button.addEventListener('click', async () => {
+      const value = button.getAttribute('data-cite-copy') ?? '';
+      if (!value) return;
+      const label = button.querySelector<HTMLElement>('[data-cite-copy-label]');
+      const defaultText = button.dataset.labelDefault || '复制';
+      const copiedText = button.dataset.labelCopied || '引用已复制';
+      const failedText = button.dataset.labelFailed || '复制失败';
+      const live = document.getElementById('ux-live');
+
+      try {
+        await copyCiteWithFallback(value);
+        if (label) label.textContent = copiedText;
+        button.classList.add('is-copied');
+        if (live) live.textContent = copiedText;
+      } catch {
+        if (label) label.textContent = failedText;
+        if (live) live.textContent = failedText;
+      }
+
+      if (resetTimer) window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        if (label) label.textContent = defaultText;
+        button.classList.remove('is-copied');
+      }, 1600);
+    });
+  });
+</script>
+
+<style>
+  .paper-header {
+    padding-bottom: 1.75rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 2.25rem;
+  }
+
+  .paper-meta-row {
+    margin-bottom: 0.75rem;
+  }
+
+  .version-thread {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.55rem;
+    padding-left: 1rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  .version-thread.is-open {
+    border-left-style: dashed;
+  }
+
+  .version-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+  }
+
+  .version-code {
+    color: var(--ink);
+  }
+
+  .paper-status {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .paper-header h1 {
+    margin: 0.25rem 0 0;
+    font-size: clamp(2.05rem, 4.6vw, 3.45rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  .paper-abstract .eyebrow {
+    margin-bottom: 0.35rem;
+  }
+
+  .abstract-text {
+    margin: 0;
+    color: var(--body);
+    line-height: 1.68;
+  }
+
+  .paper-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 1.25rem 0 0.75rem;
+  }
+
+  .paired-project-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: var(--control-size);
+    padding: 0.45rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--paper-strong);
+    color: var(--ink);
+    font-size: 0.88rem;
+    text-decoration: none;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .paired-project-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .paper-cite summary {
+    cursor: pointer;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .cite-grid {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .cite-block {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+  }
+
+  .cite-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .cite-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .cite-copy-btn:hover,
+  .cite-copy-btn.is-copied {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .cite-plain {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--body);
+    overflow-wrap: anywhere;
+  }
+
+  .cite-bibtex {
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper-strong);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+
+  .post-pagination {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 2rem;
+    margin-top: 3rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .pagination-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .pagination-item.is-next {
+    text-align: right;
+    align-items: flex-end;
+  }
+
+  .pagination-label {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .post-pagination a {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .post-pagination a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .post-pagination {
+      grid-template-columns: 1fr;
+    }
+
+    .pagination-item.is-next {
+      text-align: left;
+      align-items: flex-start;
+    }
+  }
+</style>

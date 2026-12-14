@@ -2,19 +2,256 @@
 import SEO from '../components/SEO.astro';
 import Header from '../components/chrome/Header.astro';
 import Footer from '../components/chrome/Footer.astro';
+import { site, type Locale } from '../data/site';
+import { ui } from '../data/i18n';
 import '../styles/global.css';
-const { title, description, image, canonical, type, structuredData } = Astro.props;
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  canonical?: string;
+  type?: string;
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+  noindex?: boolean;
+  locale?: Locale;
+  readTrack?: boolean;
+  readingProgress?: boolean;
+  bodyClass?: string;
+}
+
+const {
+  title,
+  description,
+  image,
+  canonical,
+  type,
+  structuredData,
+  noindex = false,
+  locale = site.locale,
+  readTrack = false,
+  readingProgress = false,
+  bodyClass,
+} = Astro.props;
+
+const lang = locale === 'en' ? 'en' : 'zh-CN';
+const t = ui[locale];
 ---
 <!doctype html>
-<html lang="zh-CN">
+<html lang={lang} data-palette={site.theme.defaultPalette}>
   <head>
-    <SEO title={title} description={description} image={image} canonical={canonical} type={type} structuredData={structuredData} />
-    <script is:inline>try { document.documentElement.dataset.theme = localStorage.getItem('fourfold-theme') || 'system'; } catch { document.documentElement.dataset.theme = 'system'; }</script>
+    <SEO
+      title={title}
+      description={description}
+      image={image}
+      canonical={canonical}
+      type={type}
+      structuredData={structuredData}
+      noindex={noindex}
+      locale={locale}
+    />
+    <script
+      is:inline
+      define:vars={{
+        defaultPalette: site.theme.defaultPalette,
+        defaultMode: site.theme.defaultMode,
+      }}
+    >
+      (() => {
+        const colors = {
+          editorial: { light: '#f8f9f8', dark: '#121614' },
+          classic: { light: '#f6f5f0', dark: '#1b1b19' },
+        };
+        const isPalette = (v) => v === 'editorial' || v === 'classic';
+        const isMode = (v) => v === 'system' || v === 'light' || v === 'dark';
+
+        let palette = defaultPalette;
+        let mode = defaultMode;
+        try {
+          const qp = new URLSearchParams(window.location.search).get('palette');
+          if (isPalette(qp)) {
+            palette = qp;
+          } else {
+            const sp = window.localStorage.getItem('fourfold-palette');
+            if (isPalette(sp)) palette = sp;
+          }
+          const st = window.localStorage.getItem('fourfold-theme');
+          if (isMode(st)) mode = st;
+        } catch {
+          // Ignore storage or URL errors in restricted contexts.
+        }
+
+        const root = document.documentElement;
+        root.dataset.palette = palette;
+        if (mode === 'light' || mode === 'dark') {
+          root.dataset.theme = mode;
+        } else {
+          delete root.dataset.theme;
+        }
+
+        const prefersDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const effective =
+          mode === 'dark' || (mode !== 'light' && prefersDark) ? 'dark' : 'light';
+        const color = (colors[palette] || colors.editorial)[effective];
+        document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+          meta.setAttribute('content', color);
+        });
+      })();
+    </script>
   </head>
-  <body>
-    <a class="skip-link" href="#content">跳到正文</a>
+  <body data-copy-code={t.copyCode} data-copied-code={t.copiedCode} data-copy-section={t.copySection}>
+    <a class="skip-link" href="#content">{t.skip}</a>
+    {readingProgress && <div class="reading-progress" aria-hidden="true" data-reading-progress></div>}
     <Header />
-    <main id="content"><slot /></main>
+    <main id="content" class={bodyClass} data-read-track={readTrack ? 'true' : undefined}>
+      <slot />
+    </main>
     <Footer />
+    <div id="ux-live" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <script>
+      import { markRead, paintReadNodes } from '../lib/read-state';
+      import { isValidPalette, resolveEffectiveTheme, syncThemeColorMeta } from '../lib/theme';
+
+      const copyCodeLabel = document.body.dataset.copyCode || '复制';
+      const copiedCodeLabel = document.body.dataset.copiedCode || '已复制';
+      const copySectionLabel = document.body.dataset.copySection || '复制章节链接';
+      const liveRegion = document.getElementById('ux-live');
+      const announce = (msg: string) => {
+        if (liveRegion) liveRegion.textContent = msg;
+      };
+
+      // Wrap prose tables in accessible scroll container
+      document.querySelectorAll<HTMLTableElement>('.prose table').forEach((table) => {
+        if (table.closest('.scroll-wrap')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'scroll-wrap';
+        wrap.tabIndex = 0;
+        table.parentNode?.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      });
+
+      // Wrap prose pre blocks in .code-block with .code-copy button
+      document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+        if (pre.closest('.code-block')) return;
+        const block = document.createElement('div');
+        block.className = 'code-block';
+        pre.parentNode?.insertBefore(block, pre);
+        block.appendChild(pre);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'code-copy';
+        btn.textContent = copyCodeLabel;
+        btn.setAttribute('aria-label', copyCodeLabel);
+        btn.addEventListener('click', async () => {
+          const text = pre.textContent ?? '';
+          try {
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              throw new Error('Clipboard unavailable');
+            }
+            btn.textContent = copiedCodeLabel;
+            btn.classList.add('is-copied');
+            announce(copiedCodeLabel);
+            window.setTimeout(() => {
+              btn.textContent = copyCodeLabel;
+              btn.classList.remove('is-copied');
+            }, 1600);
+          } catch {
+            // Silently ignore clipboard failures in restricted frames.
+          }
+        });
+        block.appendChild(btn);
+      });
+
+      // Inject # heading anchor copy links on .prose h2[id], .prose h3[id]
+      document
+        .querySelectorAll<HTMLHeadingElement>('.prose h2[id], .prose h3[id]')
+        .forEach((heading) => {
+          if (heading.querySelector('.heading-anchor')) return;
+          const id = heading.id;
+          if (!id) return;
+          const anchor = document.createElement('a');
+          anchor.className = 'heading-anchor';
+          anchor.href = `#${id}`;
+          anchor.textContent = '#';
+          anchor.setAttribute('aria-label', copySectionLabel);
+          anchor.title = copySectionLabel;
+          anchor.addEventListener('click', async (event) => {
+            if (!navigator.clipboard?.writeText) return;
+            event.preventDefault();
+            const targetUrl = `${window.location.origin}${window.location.pathname}#${id}`;
+            window.history.replaceState(null, '', `#${id}`);
+            try {
+              await navigator.clipboard.writeText(targetUrl);
+              anchor.classList.add('is-copied');
+              announce(copySectionLabel);
+              window.setTimeout(() => anchor.classList.remove('is-copied'), 1400);
+            } catch {
+              // Ignore clipboard errors; URL hash is still updated.
+            }
+          });
+          heading.appendChild(anchor);
+        });
+
+      // Paint visited/read indicators
+      paintReadNodes();
+
+      // Mark [data-read-track] pages as read at 65% scroll or 4s on short pages
+      const tracked = document.querySelector<HTMLElement>('[data-read-track]');
+      if (tracked) {
+        let marked = false;
+        const commitRead = () => {
+          if (marked) return;
+          marked = true;
+          markRead(window.location.pathname);
+        };
+
+        const checkScrollRead = () => {
+          if (marked) return;
+          const doc = document.documentElement;
+          const scrollable = doc.scrollHeight - window.innerHeight;
+          if (scrollable <= 0) return;
+          const ratio = (window.scrollY + window.innerHeight) / doc.scrollHeight;
+          if (ratio >= 0.65) {
+            commitRead();
+          }
+        };
+
+        if (document.documentElement.scrollHeight <= window.innerHeight * 1.35) {
+          window.setTimeout(commitRead, 4000);
+        } else {
+          window.addEventListener('scroll', checkScrollRead, { passive: true });
+          checkScrollRead();
+        }
+      }
+
+      // Update optional BaseLayout reading progress bar if enabled via prop
+      const progressBar = document.querySelector<HTMLElement>('[data-reading-progress]');
+      if (progressBar) {
+        const updateProgress = () => {
+          const doc = document.documentElement;
+          const max = doc.scrollHeight - window.innerHeight;
+          const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 1;
+          progressBar.style.setProperty('--progress', progress.toFixed(4));
+        };
+        window.addEventListener('scroll', updateProgress, { passive: true });
+        window.addEventListener('resize', updateProgress, { passive: true });
+        updateProgress();
+      }
+
+      // Sync theme-color meta when OS color scheme changes in system mode
+      window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (document.documentElement.dataset.theme) return;
+        const palette = isValidPalette(document.documentElement.dataset.palette)
+          ? document.documentElement.dataset.palette
+          : 'editorial';
+        syncThemeColorMeta(palette, resolveEffectiveTheme(undefined));
+      });
+    </script>
   </body>
 </html>

@@ -1,9 +1,158 @@
 ---
+import type { CollectionEntry } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import PostCard from '../../components/blog/PostCard.astro';
-import { getPublishedCollection } from '../../lib/content';
-export async function getStaticPaths(){ const columns=await getPublishedCollection('columns'); return columns.map((column)=>({params:{slug:column.data.slug},props:{column}})); }
-const { column }=Astro.props; const entries=(await getPublishedCollection('writing')).filter((entry)=>entry.data.column===column.data.title).sort((a,b)=>(a.data.columnOrder??0)-(b.data.columnOrder??0));
+import TagList from '../../components/blog/TagList.astro';
+import Icon from '../../components/chrome/Icon.astro';
+import { site } from '../../data/site';
+import { ui } from '../../data/i18n';
+import {
+  columnSlug,
+  formatIsoDate,
+  getPublishedCollection,
+  lastUpdatedDate,
+  writingMinutes,
+  writingPath,
+} from '../../lib/content';
+import { sitePath } from '../../lib/urls';
+
+export async function getStaticPaths() {
+  const columns = await getPublishedCollection('columns');
+  return columns.map((column) => ({
+    params: { slug: columnSlug(column) },
+    props: { column },
+  }));
+}
+
+interface Props {
+  column: CollectionEntry<'columns'>;
+}
+
+const t = ui[site.locale];
+const { column } = Astro.props;
+const entries = (await getPublishedCollection('writing'))
+  .filter((entry) => entry.data.column === column.data.title)
+  .sort(
+    (a, b) =>
+      (a.data.columnOrder ?? Number.MAX_SAFE_INTEGER) -
+        (b.data.columnOrder ?? Number.MAX_SAFE_INTEGER) ||
+      a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf(),
+  );
 ---
-<BaseLayout title={`${column.data.title} · Fourfold`} description={column.data.description} canonical={column.data.canonical} image={column.data.ogImage}><header class="page-head container"><p class="eyebrow">Column</p><h1>{column.data.title}</h1><p>{column.data.description}</p></header><section class="container list">{entries.map((entry)=><PostCard entry={entry}/>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 3rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.page-head p{color:var(--muted);max-width:40rem}</style>
+<BaseLayout
+  title={`${column.data.title} · ${site.name}`}
+  description={column.data.description}
+  canonical={column.data.canonical}
+  image={column.data.ogImage}
+>
+  <header class="page-heading shell">
+    <p class="eyebrow">
+      <a class="eyebrow-link" href={sitePath('/columns/')}>Columns</a>
+      <span aria-hidden="true">·</span>
+      <span>Series {String(column.data.order).padStart(2, '0')}</span>
+    </p>
+    <h1>{column.data.title}</h1>
+    <p class="lede">{column.data.description}</p>
+    <p class="column-meta meta mono">{entries.length} 篇 · 按顺序阅读</p>
+  </header>
+
+  <section class="shell">
+    <div class="column-chapters path-thread">
+      {entries.map((entry, idx) => {
+        const href = writingPath(entry);
+        const chapterNo = String(entry.data.columnOrder ?? idx + 1).padStart(2, '0');
+        const dateIso = formatIsoDate(lastUpdatedDate(entry));
+        const minutes = writingMinutes(entry);
+        return (
+          <article class="column-chapter" data-read-path={href}>
+            <span class="thread-node" aria-hidden="true"></span>
+            <div class="chapter-meta meta mono">
+              <span class="chapter-index">{chapterNo}</span>
+              <span aria-hidden="true">·</span>
+              <time datetime={dateIso}>{dateIso}</time>
+              <span aria-hidden="true">·</span>
+              <span>{minutes} {t.minutes}</span>
+            </div>
+            <h2>
+              <a href={href}>
+                <span>{entry.data.title}</span>
+                <Icon name="arrowRight" size="sm" />
+              </a>
+            </h2>
+            {entry.data.description && <p class="chapter-desc">{entry.data.description}</p>}
+            {entry.data.tags.length > 0 && <TagList tags={entry.data.tags} max={3} />}
+          </article>
+        );
+      })}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .eyebrow-link {
+    text-decoration: none;
+  }
+
+  .eyebrow-link:hover {
+    text-decoration: underline;
+  }
+
+  .column-meta {
+    margin: 0.9rem 0 0;
+  }
+
+  .column-chapters {
+    border-top: 1px solid var(--line);
+  }
+
+  .column-chapter {
+    position: relative;
+    display: grid;
+    gap: 0.4rem;
+    padding: 1.45rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .column-chapter .thread-node {
+    position: absolute;
+    left: -1.35rem;
+    top: 1.85rem;
+  }
+
+  .chapter-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .chapter-index {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .column-chapter h2 {
+    margin: 0;
+    font-size: 1.32rem;
+    line-height: 1.3;
+  }
+
+  .column-chapter h2 a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    text-decoration: none;
+    color: var(--ink);
+  }
+
+  .column-chapter h2 a:hover {
+    color: var(--accent);
+  }
+
+  .chapter-desc {
+    margin: 0;
+    max-width: 46rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+</style>

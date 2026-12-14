@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" fill="none">
+  <rect width="800" height="500" fill="#f8f9f8"/>
+
+  <!-- Subtle background ledger lines -->
+  <g stroke="#e6e7e5" stroke-width="1">
+    <line x1="0" y1="100" x2="800" y2="100"/>
+    <line x1="0" y1="200" x2="800" y2="200"/>
+    <line x1="0" y1="300" x2="800" y2="300"/>
+    <line x1="0" y1="400" x2="800" y2="400"/>
+    <line x1="160" y1="0" x2="160" y2="500"/>
+    <line x1="640" y1="0" x2="640" y2="500"/>
+  </g>
+
+  <!-- Static Search Index Card -->
+  <rect x="96" y="72" width="388" height="356" rx="10" fill="#ffffff" stroke="#d8dad6" stroke-width="1.5"/>
+
+  <!-- Search input bar -->
+  <rect x="124" y="100" width="332" height="44" rx="8" fill="#f2f2f1" stroke="#0f7b5f" stroke-width="1.5"/>
+  <circle cx="150" cy="122" r="8" stroke="#0f7b5f" stroke-width="2"/>
+  <line x1="156" y1="128" x2="163" y2="135" stroke="#0f7b5f" stroke-width="2" stroke-linecap="round"/>
+  <rect x="176" y="117" width="136" height="10" rx="2" fill="#1b211e"/>
+  <rect x="396" y="114" width="44" height="16" rx="4" fill="#0f7b5f" opacity="0.16"/>
+  <rect x="406" y="119" width="24" height="6" rx="2" fill="#0f7b5f"/>
+
+  <!-- Index result rows -->
+  <g>
+    <!-- Row 1 (highlighted match) -->
+    <rect x="124" y="164" width="332" height="68" rx="6" fill="#f2f2f1"/>
+    <rect x="124" y="164" width="4" height="68" rx="2" fill="#0f7b5f"/>
+    <rect x="144" y="180" width="168" height="10" rx="2" fill="#1b211e"/>
+    <rect x="144" y="198" width="240" height="7" rx="2" fill="#1b211e" opacity="0.4"/>
+    <rect x="144" y="212" width="52" height="8" rx="4" fill="#0f7b5f" opacity="0.22"/>
+    <rect x="204" y="212" width="44" height="8" rx="4" fill="#1b211e" opacity="0.15"/>
+
+    <!-- Row 2 -->
+    <rect x="124" y="246" width="332" height="68" rx="6" fill="#f8f9f8" stroke="#e3e4e1" stroke-width="1"/>
+    <rect x="144" y="262" width="142" height="10" rx="2" fill="#1b211e" opacity="0.85"/>
+    <rect x="144" y="280" width="220" height="7" rx="2" fill="#1b211e" opacity="0.35"/>
+    <rect x="144" y="294" width="60" height="8" rx="4" fill="#1b211e" opacity="0.14"/>
+    <rect x="212" y="294" width="48" height="8" rx="4" fill="#0f7b5f" opacity="0.22"/>
+
+    <!-- Row 3 -->
+    <rect x="124" y="328" width="332" height="68" rx="6" fill="#f8f9f8" stroke="#e3e4e1" stroke-width="1"/>
+    <rect x="144" y="344" width="184" height="10" rx="2" fill="#1b211e" opacity="0.85"/>
+    <rect x="144" y="362" width="204" height="7" rx="2" fill="#1b211e" opacity="0.35"/>
+    <rect x="144" y="376" width="46" height="8" rx="4" fill="#1b211e" opacity="0.14"/>
+  </g>
+
+  <!-- Connector edges from index card to tag nodes -->
+  <g stroke="#0f7b5f" stroke-width="1.6" opacity="0.75">
+    <path d="M484 198 C524 198, 530 144, 566 144"/>
+    <path d="M484 198 C528 198, 530 250, 566 250"/>
+    <path d="M484 280 C528 280, 530 250, 566 250" stroke="#1b211e" opacity="0.4"/>
+    <path d="M484 362 C528 362, 530 356, 566 356" stroke="#1b211e" opacity="0.4"/>
+  </g>
+
+  <!-- Tag Nodes Panel -->
+  <rect x="566" y="102" width="144" height="84" rx="8" fill="#f2f2f1" stroke="#0f7b5f" stroke-width="1.5"/>
+  <circle cx="590" cy="128" r="7" fill="#0f7b5f"/>
+  <rect x="608" y="123" width="74" height="10" rx="2" fill="#1b211e"/>
+  <rect x="584" y="150" width="96" height="6" rx="2" fill="#1b211e" opacity="0.35"/>
+  <rect x="584" y="164" width="64" height="6" rx="2" fill="#0f7b5f" opacity="0.65"/>
+
+  <rect x="566" y="208" width="144" height="84" rx="8" fill="#ffffff" stroke="#d8dad6" stroke-width="1.5"/>
+  <circle cx="590" cy="234" r="7" fill="#1b211e"/>
+  <rect x="608" y="229" width="66" height="10" rx="2" fill="#1b211e"/>
+  <rect x="584" y="256" width="104" height="6" rx="2" fill="#1b211e" opacity="0.35"/>
+  <rect x="584" y="270" width="76" height="6" rx="2" fill="#1b211e" opacity="0.25"/>
+
+  <rect x="566" y="314" width="144" height="84" rx="8" fill="#f2f2f1" stroke="#d8dad6" stroke-width="1.5"/>
+  <circle cx="590" cy="340" r="7" fill="#f8f9f8" stroke="#0f7b5f" stroke-width="2.5"/>
+  <rect x="608" y="335" width="78" height="10" rx="2" fill="#1b211e" opacity="0.85"/>
+  <rect x="584" y="362" width="88" height="6" rx="2" fill="#1b211e" opacity="0.35"/>
+  <rect x="584" y="376" width="54" height="6" rx="2" fill="#0f7b5f" opacity="0.5"/>
+</svg>

@@ -1,7 +1,346 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { byDate, getPublishedCollection, researchPath } from '../../lib/content';
-const entries=byDate(await getPublishedCollection('research'));
+import Icon from '../../components/chrome/Icon.astro';
+import { ui } from '../../data/i18n';
+import { site, type Locale } from '../../data/site';
+import {
+  byDate,
+  formatIsoDate,
+  getPublishedCollection,
+  lastUpdatedDate,
+  projectPath,
+  researchPath,
+  slugFromId,
+} from '../../lib/content';
+import { readingMinutes } from '../../lib/reading-time';
+import {
+  formatVersionLabel,
+  getResearchTrack,
+  type ResearchStatus,
+} from '../../lib/research-meta';
+
+const locale: Locale = site.locale;
+const t = ui[locale];
+const entries = byDate(await getPublishedCollection('research'));
+const projects = await getPublishedCollection('projects');
+const projectsBySlug = new Map(projects.map((p) => [slugFromId(p.id), p]));
+
+const trackCounts = new Map<string, number>();
+for (const entry of entries) {
+  const track = getResearchTrack(entry);
+  trackCounts.set(track, (trackCounts.get(track) ?? 0) + 1);
+}
+const trackOptions = Array.from(trackCounts.entries()).map(([track, count]) => ({
+  track,
+  count,
+}));
+
+const pageTitle = (locale as string) === 'en' ? `Research · ${site.shortName}` : `研究 · ${site.shortName}`;
 ---
-<BaseLayout title="研究 · Fourfold" description="研究笔记、预印本和可复用的思考工具。"><header class="page-head container"><p class="eyebrow">Research</p><h1>把问题写到可以被检验。</h1></header><section class="container list">{entries.map((entry)=><article class="research"><div><p class="eyebrow">{entry.data.kind} · v{entry.data.version} · {entry.data.publishedAt.getFullYear()}</p><h2><a href={researchPath(entry)}>{entry.data.title}</a></h2></div><p>{entry.data.description}</p></article>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 3rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;max-width:55rem;margin:.5rem 0}.research{display:grid;grid-template-columns:1fr 1fr;gap:2rem;padding:1.5rem 0;border-top:1px solid var(--line)}.research h2{margin:.3rem 0;font-size:1.6rem}.research p:last-child{color:var(--muted);margin:0}@media(max-width:42rem){.research{grid-template-columns:1fr;gap:.2rem}}</style>
+<BaseLayout title={pageTitle} description={t.research.description}>
+  <header class="page-heading shell">
+    <p class="eyebrow">{t.research.eyebrow}</p>
+    <h1>{t.research.title}</h1>
+    <p class="lede">{t.research.description}</p>
+  </header>
+
+  <section class="shell research-section">
+    <div class="research-toolbar">
+      <p class="mono muted research-summary">
+        {t.research.summary(entries.length, trackOptions.length)}
+      </p>
+
+      <div class="filter-pills" role="group" aria-label={t.research.filterLabel}>
+        <button
+          type="button"
+          data-research-filter="all"
+          data-filter-label={t.research.filterAll}
+          aria-pressed="true"
+        >
+          {t.research.filterAll} ({entries.length})
+        </button>
+        {trackOptions.map((item) => (
+          <button
+            type="button"
+            data-research-filter={item.track}
+            data-filter-label={item.track}
+            aria-pressed="false"
+          >
+            {item.track} ({item.count})
+          </button>
+        ))}
+      </div>
+
+      <p
+        id="research-status"
+        class="visually-hidden"
+        aria-live="polite"
+        data-filter-template={t.research.filterStatus('{label}', 0).replace('0', '{count}')}
+      ></p>
+    </div>
+
+    <div class="entry-list research-list" id="research-list">
+      {entries.map((entry) => {
+        const track = getResearchTrack(entry);
+        const status: ResearchStatus = entry.data.status ?? 'working-paper';
+        const statusLabel = t.research.status[status];
+        const date = lastUpdatedDate(entry);
+        const href = researchPath(entry);
+        const minutes = readingMinutes(entry.body, entry.data.locale);
+        const relatedProjects = (entry.data.relatedProjects ?? [])
+          .map((slug) => projectsBySlug.get(slug))
+          .filter((proj): proj is (typeof projects)[number] => Boolean(proj));
+
+        return (
+          <article
+            class="entry-card research-entry"
+            data-research-track={track}
+            data-read-path={href}
+          >
+            <div class="research-entry-meta mono">
+              <div class:list={['version-thread', { 'is-open': status === 'in-progress' }]}>
+                <div class="version-line">
+                  <span class="thread-node" aria-hidden="true"></span>
+                  <span class="version-tag">{formatVersionLabel(entry.data.version)}</span>
+                </div>
+                <span class="research-status-label">{statusLabel}</span>
+                <time class="research-date" datetime={formatIsoDate(date)}>
+                  {formatIsoDate(date)}
+                </time>
+              </div>
+            </div>
+
+            <div class="research-entry-body">
+              <p class="eyebrow research-track-eyebrow">
+                <span>{track}</span>
+                <span>·</span>
+                <span>{entry.data.kind}</span>
+              </p>
+
+              <h2>
+                <a class="row-link" href={href}>
+                  {entry.data.title}
+                </a>
+              </h2>
+
+              <p class="research-abstract">{entry.data.description}</p>
+
+              <div class="research-meta-strip mono">
+                <span class="research-minutes">
+                  {minutes} {t.minutes}
+                </span>
+
+                {entry.data.paperUrl && (
+                  <a
+                    class="research-strip-link"
+                    href={entry.data.paperUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{t.research.fullPaper}</span>
+                    <Icon name="arrowUpRight" size="sm" />
+                  </a>
+                )}
+
+                {entry.data.codeUrl && (
+                  <a
+                    class="research-strip-link"
+                    href={entry.data.codeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{t.research.codeAndData}</span>
+                    <Icon name="arrowUpRight" size="sm" />
+                  </a>
+                )}
+
+                {relatedProjects.map((proj) => (
+                  <a class="research-strip-link is-paired" href={projectPath(proj)}>
+                    <span>{t.research.pairedProjects}: {proj.data.title}</span>
+                    <Icon name="arrowRight" size="sm" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const statusEl = document.getElementById('research-status');
+  const filterButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-research-filter]'),
+  );
+  const items = Array.from(
+    document.querySelectorAll<HTMLElement>('.research-entry[data-research-track]'),
+  );
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetTrack = btn.dataset.researchFilter || 'all';
+      let visibleCount = 0;
+
+      items.forEach((item) => {
+        const matches = targetTrack === 'all' || item.dataset.researchTrack === targetTrack;
+        item.hidden = !matches;
+        if (matches) visibleCount += 1;
+      });
+
+      let activeLabel = targetTrack;
+      filterButtons.forEach((other) => {
+        const isMatch = other.dataset.researchFilter === targetTrack;
+        other.setAttribute('aria-pressed', String(isMatch));
+        if (isMatch) activeLabel = other.dataset.filterLabel || targetTrack;
+      });
+
+      if (statusEl) {
+        const tpl = statusEl.dataset.filterTemplate || '{label}: {count}';
+        statusEl.textContent = tpl
+          .replace('{label}', activeLabel)
+          .replace('{count}', String(visibleCount));
+      }
+    });
+  });
+</script>
+
+<style>
+  .research-summary {
+    margin: 0;
+  }
+
+  .research-list {
+    border-top: 0;
+  }
+
+  .research-entry {
+    display: grid;
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    gap: 1rem 2rem;
+    align-items: start;
+  }
+
+  .research-entry[hidden] {
+    display: none !important;
+  }
+
+  .research-entry-meta {
+    color: var(--muted);
+    font-size: 0.82rem;
+    padding-top: 0.2rem;
+  }
+
+  .version-thread {
+    display: grid;
+    gap: 0.25rem;
+    padding-left: 1rem;
+  }
+
+  .version-thread.is-open {
+    border-left-style: dashed;
+  }
+
+  .version-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .version-tag {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .research-status-label {
+    color: var(--accent);
+    font-size: 0.78rem;
+  }
+
+  .research-date {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .research-entry-body {
+    min-width: 0;
+  }
+
+  .research-track-eyebrow {
+    margin-bottom: 0.35rem;
+  }
+
+  .research-entry-body h2 {
+    margin: 0;
+    font-size: clamp(1.22rem, 2vw, 1.48rem);
+    line-height: 1.3;
+  }
+
+  .row-link {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .row-link:hover {
+    color: var(--accent);
+  }
+
+  .research-abstract {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    line-height: 1.62;
+  }
+
+  .research-meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 1rem;
+    margin-top: 0.85rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .research-strip-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .research-strip-link:hover {
+    color: var(--accent-strong);
+    text-decoration: underline;
+  }
+
+  .research-strip-link.is-paired {
+    padding: 0.14rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--paper-strong);
+    color: var(--ink);
+  }
+
+  .research-strip-link.is-paired:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+    text-decoration: none;
+  }
+
+  @media (max-width: 720px) {
+    .research-entry {
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    .version-thread {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.75rem;
+    }
+  }
+</style>
