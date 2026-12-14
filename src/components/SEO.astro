@@ -1,22 +1,73 @@
 ---
-import { site } from '../data/site';
-import { sitePath } from '../lib/urls';
-const { title = site.title, description = site.description, image = '/og-default.svg', canonical, type = 'website', structuredData } = Astro.props;
-const pathWithoutBase = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') || '/';
-const url = new URL(sitePath(pathWithoutBase), site.url).toString();
-const imageUrl = image.startsWith('http') ? image : new URL(sitePath(image), site.url).toString();
-const structuredJson = structuredData ? JSON.stringify(structuredData).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026') : '';
+import { site, type Locale } from '../data/site';
+import { assetPath, sitePath } from '../lib/urls';
+import { THEME_COLORS } from '../lib/theme';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  canonical?: string;
+  type?: 'website' | 'article' | string;
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+  noindex?: boolean;
+  locale?: Locale;
+}
+
+const {
+  title = site.title,
+  description = site.description,
+  image = '/og-default.svg',
+  canonical,
+  type = 'website',
+  structuredData,
+  noindex = false,
+  locale = site.locale,
+} = Astro.props;
+
+const baseTrimmed = import.meta.env.BASE_URL.replace(/\/$/, '');
+const pathWithoutBase =
+  baseTrimmed && Astro.url.pathname.startsWith(baseTrimmed)
+    ? Astro.url.pathname.slice(baseTrimmed.length) || '/'
+    : Astro.url.pathname || '/';
+
+const pageUrl = new URL(sitePath(pathWithoutBase), site.url).toString();
+const canonicalUrl = canonical ?? pageUrl;
+const imageUrl = /^https?:\/\//.test(image)
+  ? image
+  : new URL(sitePath(image), site.url).toString();
+
+const structuredJson = structuredData
+  ? JSON.stringify(structuredData)
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/&/g, '\\u0026')
+  : '';
+
+const defaultColors = THEME_COLORS[site.theme.defaultPalette];
+const ogLocale = locale === 'en' ? 'en_US' : 'zh_CN';
 ---
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href={assetPath('/favicon.svg')} type="image/svg+xml" />
+<meta name="theme-color" content={defaultColors.light} media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content={defaultColors.dark} media="(prefers-color-scheme: dark)" />
 <meta name="description" content={description} />
-<link rel="canonical" href={canonical ?? url} />
+{noindex && <meta name="robots" content="noindex, nofollow" />}
+<link rel="canonical" href={canonicalUrl} />
+<meta property="og:site_name" content={site.name} />
+<meta property="og:locale" content={ogLocale} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:type" content={type} />
-<meta property="og:url" content={canonical ?? url} />
+<meta property="og:url" content={canonicalUrl} />
 <meta property="og:image" content={imageUrl} />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="alternate" type="application/rss+xml" title={`${site.name} RSS`} href={sitePath('/rss.xml')} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={imageUrl} />
+{site.features.rss && (
+  <link rel="alternate" type="application/rss+xml" title={`${site.name} RSS`} href={sitePath('/rss.xml')} />
+)}
 {structuredData && <script is:inline type="application/ld+json" set:html={structuredJson} />}
 <title>{title}</title>

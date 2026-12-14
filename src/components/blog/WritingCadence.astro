@@ -1,0 +1,171 @@
+---
+import type { Writing } from '../../lib/content';
+import { groupWritingByYearMonth } from '../../lib/content';
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
+import { sitePath } from '../../lib/urls';
+
+interface Props {
+  entries: Writing[];
+  archivePrefix?: string;
+  label?: string;
+}
+
+const t = ui[site.locale];
+const { entries = [], archivePrefix = '/writing', label = t.cadence } = Astro.props;
+const prefix = archivePrefix.replace(/\/$/, '') || '/writing';
+
+const buckets = groupWritingByYearMonth(entries);
+const yearMap = new Map<number, number[]>();
+
+for (const bucket of buckets) {
+  const months = yearMap.get(bucket.year) ?? Array.from({ length: 12 }, () => 0);
+  if (bucket.month >= 1 && bucket.month <= 12) {
+    months[bucket.month - 1] += bucket.entries.length;
+  }
+  yearMap.set(bucket.year, months);
+}
+
+type CadenceRow =
+  | { kind: 'year'; year: number; months: number[]; total: number }
+  | { kind: 'gap'; fromYear: number; toYear: number };
+
+const rows: CadenceRow[] = [];
+
+if (yearMap.size > 0) {
+  const activeYears = [...yearMap.keys()];
+  const maxYear = Math.max(...activeYears);
+  const minYear = Math.min(...activeYears);
+  let emptyRun: number[] = [];
+
+  const flushEmpty = () => {
+    if (emptyRun.length >= 2) {
+      rows.push({
+        kind: 'gap',
+        fromYear: emptyRun[0],
+        toYear: emptyRun[emptyRun.length - 1],
+      });
+    } else if (emptyRun.length === 1) {
+      rows.push({
+        kind: 'year',
+        year: emptyRun[0],
+        months: Array.from({ length: 12 }, () => 0),
+        total: 0,
+      });
+    }
+    emptyRun = [];
+  };
+
+  for (let year = maxYear; year >= minYear; year -= 1) {
+    const months = yearMap.get(year);
+    if (!months) {
+      emptyRun.push(year);
+      continue;
+    }
+    flushEmpty();
+    const total = months.reduce((sum, count) => sum + count, 0);
+    rows.push({ kind: 'year', year, months, total });
+  }
+  flushEmpty();
+}
+
+function levelNumber(count: number): 0 | 1 | 2 | 3 | 4 {
+  if (count <= 0) return 0;
+  if (count === 1) return 1;
+  if (count === 2) return 2;
+  if (count <= 4) return 3;
+  return 4;
+}
+---
+{
+  rows.length > 0 && (
+    <section class="cadence" aria-label={label}>
+      <div class="cadence-caption">
+        <span class="eyebrow">{label}</span>
+        <span class="meta mono">{entries.length}</span>
+      </div>
+      <div class="cadence-grid">
+        {rows.map((row) =>
+          row.kind === 'gap' ? (
+            <div class="cadence-gap meta mono" aria-label={t.cadenceGap}>
+              <span>{row.fromYear}–{row.toYear}</span>
+              <span>{t.cadenceGap}</span>
+            </div>
+          ) : (
+            <div class="cadence-row">
+              {row.total > 0 ? (
+                <a class="cadence-year mono" href={sitePath(`${prefix}/${row.year}/`)}>
+                  {row.year}
+                </a>
+              ) : (
+                <span class="cadence-year mono is-empty">{row.year}</span>
+              )}
+              <div class="cadence-cells" role="list" aria-label={`${row.year}`}>
+                {row.months.map((count, index) => {
+                  const level = levelNumber(count);
+                  return (
+                    <span
+                      role="listitem"
+                      class:list={['cadence-cell', `l${level}`]}
+                      data-level={String(level)}
+                      title={`${row.year}-${String(index + 1).padStart(2, '0')}: ${count}`}
+                      aria-label={`${row.year}-${String(index + 1).padStart(2, '0')}: ${count}`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ),
+        )}
+      </div>
+    </section>
+  )
+}
+<style>
+  .cadence-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .cadence-caption .eyebrow {
+    margin-bottom: 0;
+  }
+  .cadence-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .cadence-row {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .cadence-year {
+    font-size: 0.82rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .cadence-year:hover:not(.is-empty) {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .cadence-year.is-empty {
+    color: var(--muted);
+  }
+  .cadence-cell.l0 { background: var(--cad-0); }
+  .cadence-cell.l1 { background: var(--cad-1); }
+  .cadence-cell.l2 { background: var(--cad-2); }
+  .cadence-cell.l3 { background: var(--cad-3); }
+  .cadence-cell.l4 { background: var(--cad-4); }
+  .cadence-gap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+    border-block: 1px dashed var(--line);
+    font-size: 0.78rem;
+  }
+</style>

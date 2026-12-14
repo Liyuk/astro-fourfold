@@ -1,0 +1,260 @@
+---
+import { ui } from '../../data/i18n';
+import Icon from '../chrome/Icon.astro';
+
+const lb = ui['zh-cn'].lightbox;
+---
+<dialog class="diagram-viewer" data-diagram-viewer aria-label={lb.zoomDiagram}>
+  <div class="diagram-viewer-shell" data-diagram-shell>
+    <header class="diagram-viewer-bar">
+      <p class="diagram-viewer-caption" data-diagram-caption></p>
+      <div class="diagram-viewer-controls">
+        <button type="button" class="diagram-btn" data-zoom-out aria-label={lb.zoomOut} title={lb.zoomOut}>
+          -
+        </button>
+        <span class="diagram-zoom-value mono" data-zoom-value>100%</span>
+        <button type="button" class="diagram-btn" data-zoom-in aria-label={lb.zoomIn} title={lb.zoomIn}>
+          +
+        </button>
+        <button type="button" class="diagram-btn" data-zoom-reset>
+          {lb.zoomReset}
+        </button>
+        <a
+          class="diagram-btn"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-diagram-original
+        >
+          <span>{lb.original}</span>
+          <Icon name="arrowUpRight" size="sm" />
+        </a>
+        <button
+          type="button"
+          class="diagram-btn diagram-close"
+          data-diagram-close
+          aria-label={lb.close}
+          title={lb.close}
+        >
+          <Icon name="close" size="sm" />
+        </button>
+      </div>
+    </header>
+    <div class="diagram-viewer-stage" data-diagram-stage>
+      <img class="diagram-viewer-img" data-diagram-img src="" alt="" />
+    </div>
+  </div>
+</dialog>
+<script>
+  import { ui } from '../../data/i18n';
+
+  const lb = ui['zh-cn'].lightbox;
+  const dialog = document.querySelector<HTMLDialogElement>('[data-diagram-viewer]');
+
+  if (dialog && dialog.dataset.diagramBound !== 'true') {
+    dialog.dataset.diagramBound = 'true';
+
+    const imgEl = dialog.querySelector<HTMLImageElement>('[data-diagram-img]');
+    const captionEl = dialog.querySelector<HTMLElement>('[data-diagram-caption]');
+    const zoomValueEl = dialog.querySelector<HTMLElement>('[data-zoom-value]');
+    const zoomOutBtn = dialog.querySelector<HTMLButtonElement>('[data-zoom-out]');
+    const zoomInBtn = dialog.querySelector<HTMLButtonElement>('[data-zoom-in]');
+    const zoomResetBtn = dialog.querySelector<HTMLButtonElement>('[data-zoom-reset]');
+    const originalLink = dialog.querySelector<HTMLAnchorElement>('[data-diagram-original]');
+    const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-diagram-close]');
+
+    let zoom = 100;
+    let baseWidth = 0;
+
+    const applyZoom = (nextZoom: number) => {
+      zoom = Math.min(250, Math.max(100, nextZoom));
+      if (zoomValueEl) zoomValueEl.textContent = `${zoom}%`;
+      if (zoomOutBtn) zoomOutBtn.disabled = zoom <= 100;
+      if (zoomInBtn) zoomInBtn.disabled = zoom >= 250;
+      if (!imgEl) return;
+
+      if (zoom === 100) {
+        imgEl.style.width = '';
+        imgEl.style.maxWidth = '100%';
+        imgEl.style.maxHeight = '100%';
+      } else {
+        if (!baseWidth) {
+          baseWidth = imgEl.getBoundingClientRect().width || imgEl.naturalWidth || 640;
+        }
+        imgEl.style.maxWidth = 'none';
+        imgEl.style.maxHeight = 'none';
+        imgEl.style.width = `${Math.round(baseWidth * (zoom / 100))}px`;
+      }
+    };
+
+    const openImage = (source: HTMLImageElement) => {
+      if (!imgEl) return;
+      const src = source.currentSrc || source.getAttribute('src') || '';
+      if (!src) return;
+
+      baseWidth = 0;
+      imgEl.src = src;
+      imgEl.alt = source.alt || '';
+      if (originalLink) originalLink.href = src;
+
+      const figureCaption = source.closest('figure')?.querySelector('figcaption')?.textContent?.trim();
+      if (captionEl) captionEl.textContent = figureCaption || source.alt || '';
+
+      applyZoom(100);
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+      window.requestAnimationFrame(() => {
+        baseWidth = imgEl.getBoundingClientRect().width || imgEl.naturalWidth || 640;
+      });
+    };
+
+    zoomOutBtn?.addEventListener('click', () => applyZoom(zoom - 25));
+    zoomInBtn?.addEventListener('click', () => applyZoom(zoom + 25));
+    zoomResetBtn?.addEventListener('click', () => applyZoom(100));
+    closeBtn?.addEventListener('click', () => dialog.close());
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        applyZoom(zoom + 25);
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        applyZoom(zoom - 25);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        applyZoom(100);
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      baseWidth = 0;
+      applyZoom(100);
+    });
+
+    document.querySelectorAll<HTMLImageElement>('.project-hero img, .prose img').forEach((img) => {
+      if (img.closest('a') || img.dataset.lightboxBound === 'true') return;
+      img.dataset.lightboxBound = 'true';
+      img.classList.add('is-zoomable');
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-label', img.alt ? `${lb.zoomDiagram}: ${img.alt}` : lb.zoomDiagram);
+
+      img.addEventListener('click', () => openImage(img));
+      img.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openImage(img);
+        }
+      });
+    });
+  }
+</script>
+<style>
+  .diagram-viewer:not([open]) {
+    display: none;
+  }
+  .diagram-viewer[open] {
+    display: grid;
+    place-items: center;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+  }
+  .diagram-viewer::backdrop {
+    background: rgba(var(--shadow-rgb), 0.72);
+    backdrop-filter: blur(4px);
+  }
+  .diagram-viewer-shell {
+    display: flex;
+    flex-direction: column;
+    width: min(94vw, 76rem);
+    height: min(90vh, 56rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    color: var(--ink);
+    overflow: hidden;
+  }
+  .diagram-viewer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .diagram-viewer-caption {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 36rem;
+  }
+  .diagram-viewer-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+  }
+  .diagram-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.82rem;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .diagram-btn:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--paper-strong);
+  }
+  .diagram-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .diagram-zoom-value {
+    min-width: 3.1rem;
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .diagram-viewer-stage {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    place-items: center;
+    padding: 1.25rem;
+    background: var(--paper-strong);
+  }
+  .diagram-viewer-img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+  }
+  :global(.project-hero img.is-zoomable),
+  :global(.prose img.is-zoomable) {
+    cursor: zoom-in;
+  }
+</style>

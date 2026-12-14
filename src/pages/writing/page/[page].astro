@@ -2,8 +2,11 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PostCard from '../../../components/blog/PostCard.astro';
 import Pagination from '../../../components/blog/Pagination.astro';
-import { getPublishedWriting } from '../../../lib/content';
+import { getPublishedWriting, type Writing } from '../../../lib/content';
 import { site } from '../../../data/site';
+import { ui } from '../../../data/i18n';
+import { sitePath } from '../../../lib/urls';
+
 export async function getStaticPaths() {
   const writing = await getPublishedWriting();
   const total = Math.max(1, Math.ceil(writing.length / site.writingPageSize));
@@ -11,15 +14,55 @@ export async function getStaticPaths() {
     const page = index + 2;
     return {
       params: { page: String(page) },
-      props: { pageEntries: writing.slice((page - 1) * site.writingPageSize, page * site.writingPageSize), totalPages: total, currentPage: page },
+      props: {
+        pageEntries: writing.slice((page - 1) * site.writingPageSize, page * site.writingPageSize),
+        totalPages: total,
+        currentPage: page,
+        totalCount: writing.length,
+      },
     };
   });
 }
-const { pageEntries, totalPages, currentPage } = Astro.props;
+
+interface Props {
+  pageEntries: Writing[];
+  totalPages: number;
+  currentPage: number;
+  totalCount: number;
+}
+
+const t = ui[site.locale];
+const { pageEntries, totalPages, currentPage, totalCount } = Astro.props;
 ---
-<BaseLayout title={`写作 · 第 ${currentPage} 页 · Fourfold`} description="全部文章与年份归档。">
-  <header class="page-head container"><p class="eyebrow">Writing</p><h1>写作 · 第 {currentPage} 页</h1><p>按最近发布或更新排序。</p></header>
-  <section class="container list">{pageEntries.map((entry: any) => <PostCard entry={entry} />)}</section>
-  <div class="container"><Pagination current={currentPage} total={totalPages} base="/writing" /></div>
+<BaseLayout
+  title={`写作 · 第 ${currentPage} 页 · ${site.name}`}
+  description={t.writing.summary(totalCount)}
+>
+  <header class="page-heading shell">
+    <p class="eyebrow">
+      <a class="eyebrow-link" href={sitePath('/writing/')}>{t.writing.eyebrow}</a>
+      <span aria-hidden="true">·</span>
+      <span>{currentPage} / {totalPages}</span>
+    </p>
+    <h1>写作 · 第 {currentPage} 页</h1>
+    <p class="lede">{t.writing.summary(totalCount)}</p>
+  </header>
+
+  <section class="shell">
+    <div class="entry-list">
+      {pageEntries.map((entry) => <PostCard entry={entry} />)}
+    </div>
+
+    <Pagination current={currentPage} total={totalPages} base="/writing" />
+  </section>
 </BaseLayout>
-<style>.page-head{padding:5rem 0 2rem}.page-head h1{font-size:clamp(2.8rem,7vw,5.5rem);line-height:1.02;letter-spacing:-.06em;max-width:55rem;margin:.5rem 0}.page-head p{color:var(--muted)}</style>
+
+<style>
+  .eyebrow-link {
+    text-decoration: none;
+  }
+
+  .eyebrow-link:hover {
+    text-decoration: underline;
+  }
+</style>

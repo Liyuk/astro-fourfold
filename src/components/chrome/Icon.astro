@@ -1,24 +1,81 @@
 ---
-const { name, size = 'md', label } = Astro.props;
+export type IconName =
+  | 'search'
+  | 'bookmark'
+  | 'heart'
+  | 'star'
+  | 'copy'
+  | 'theme'
+  | 'palette'
+  | 'menu'
+  | 'grid'
+  | 'list'
+  | 'chevronDown'
+  | 'share'
+  | 'rss'
+  | 'arrowLeft'
+  | 'arrowRight'
+  | 'arrowUpRight'
+  | 'check'
+  | 'close';
+
+interface Props {
+  name: IconName | string;
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+  class?: string;
+}
+
+const { name, size = 'md', label, class: className = '' } = Astro.props;
+
 const paths = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/>',
   bookmark: '<path d="M6.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17l-5.5-3.2-5.5 3.2z"/>',
-  theme: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>',
-  copy: '<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   heart: '<path d="M20.8 8.7c0 5.3-8.8 10.1-8.8 10.1S3.2 14 3.2 8.7A4.7 4.7 0 0 1 12 6.3a4.7 4.7 0 0 1 8.8 2.4Z"/>',
+  star: '<path d="m12 3.2 2.6 5.3 5.9.85-4.25 4.15 1 5.85L12 16.6l-5.25 2.75 1-5.85L3.5 9.35l5.9-.85z"/>',
+  copy: '<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  theme: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>',
+  palette: '<path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.3-.95 2.3-2.1 0-.55-.2-1.05-.55-1.45-.33-.38-.5-.85-.5-1.35a1.6 1.6 0 0 1 1.6-1.6h2.15A4 4 0 0 0 21 10.5C21 6.35 16.95 3 12 3Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/><circle cx="16.5" cy="11" r="1"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  share: '<circle cx="18" cy="5.5" r="2.2"/><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="18.5" r="2.2"/><path d="m8 13.1 8 4.3M16 6.6l-8 4.3"/>',
+  rss: '<path d="M5 19a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14"/>',
+  arrowLeft: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
   arrowRight: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   arrowUpRight: '<path d="M5 19 19 5M9 5h10v10"/>',
-  arrowLeft: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
+
 const path = paths[name as keyof typeof paths] ?? paths.arrowRight;
 ---
-<svg class={`icon icon-${size}`} viewBox="0 0 24 24" fill="none" aria-hidden={label ? undefined : 'true'} role={label ? 'img' : undefined} aria-label={label} focusable="false">
+<svg
+  class:list={[`icon icon-${size}`, className]}
+  viewBox="0 0 24 24"
+  fill="none"
+  aria-hidden={label ? undefined : 'true'}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  focusable="false"
+>
   <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" set:html={path} />
 </svg>
 <style>
-  .icon { display:inline-block; flex:0 0 auto; width:var(--icon-size-md); height:var(--icon-size-md); vertical-align:-.18em; }
-  .icon-sm { width:var(--icon-size-sm); height:var(--icon-size-sm); }
-  .icon-lg { width:var(--icon-size-lg); height:var(--icon-size-lg); }
+  .icon {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: var(--icon-size-md);
+    height: var(--icon-size-md);
+    vertical-align: -0.18em;
+  }
+  .icon-sm {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+  }
+  .icon-lg {
+    width: var(--icon-size-lg);
+    height: var(--icon-size-lg);
+  }
 </style>

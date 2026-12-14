@@ -1,0 +1,92 @@
+---
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
+import Icon from '../chrome/Icon.astro';
+import CopyLink from './CopyLink.astro';
+import FavoriteButton from './FavoriteButton.astro';
+
+interface Props {
+  title: string;
+  url: string;
+  path: string;
+  type?: string;
+  date?: string;
+}
+
+const t = ui[site.locale];
+const { title, url, path, type, date } = Astro.props;
+---
+<div class="share-row" data-share-row>
+  <FavoriteButton id={path} title={title} type={type} date={date} />
+  <CopyLink url={url} />
+  <button
+    type="button"
+    class="share-btn"
+    data-native-share
+    data-share-title={title}
+    data-share-url={url}
+    hidden
+  >
+    <Icon name="arrowUpRight" size="sm" />
+    <span>{t.share}</span>
+  </button>
+  <span
+    class="share-toast"
+    role="status"
+    aria-live="polite"
+    data-share-toast
+    data-toast-added={t.favoriteAddedToast}
+    data-toast-removed={t.favoriteRemovedToast}
+    hidden
+  ></span>
+</div>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-share-row]').forEach((row) => {
+    if (row.dataset.shareBound === 'true') return;
+    row.dataset.shareBound = 'true';
+
+    const nativeBtn = row.querySelector<HTMLButtonElement>('[data-native-share]');
+    const toast = row.querySelector<HTMLElement>('[data-share-toast]');
+    let toastTimer: number | undefined;
+
+    if (nativeBtn && typeof navigator.share === 'function') {
+      nativeBtn.hidden = false;
+      nativeBtn.addEventListener('click', async () => {
+        const shareTitle = nativeBtn.getAttribute('data-share-title') || document.title;
+        const shareUrl = nativeBtn.getAttribute('data-share-url') || window.location.href;
+        try {
+          await navigator.share({ title: shareTitle, url: shareUrl });
+        } catch {
+          // User canceled or sharing aborted; no error message needed.
+        }
+      });
+    }
+
+    row.addEventListener('fourfold:favorite-change', (event) => {
+      if (!toast) return;
+      const detail = (event as CustomEvent<{ active?: boolean }>).detail;
+      const addedText = toast.dataset.toastAdded || '已加入本机收藏';
+      const removedText = toast.dataset.toastRemoved || '已取消收藏';
+      const message = detail?.active ? addedText : removedText;
+
+      toast.textContent = message;
+      toast.hidden = false;
+      toast.classList.add('is-visible');
+
+      const live = document.getElementById('ux-live');
+      if (live) live.textContent = message;
+
+      if (toastTimer) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toast.classList.remove('is-visible');
+        toast.hidden = true;
+      }, 2200);
+    });
+  });
+</script>
+<style>
+  .share-btn[hidden],
+  .share-toast[hidden] {
+    display: none;
+  }
+</style>

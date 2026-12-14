@@ -41,8 +41,19 @@ const projects = defineCollection({
   schema: z.object({
     ...common,
     publishedAt: z.coerce.date(),
+    updatedAt: z.coerce.date().optional(),
     status: z.enum(['active', 'maintained', 'archived', 'paused']).default('active'),
     type: z.string().default('project'),
+    highlight: z.string().optional(),
+    hero: z
+      .object({
+        src: z.string(),
+        alt: z.string(),
+        caption: z.string().optional(),
+      })
+      .optional(),
+    parentProject: z.string().optional(),
+    relatedResearch: z.array(z.string()).default([]),
     externalUrl: z.url().optional(),
     repositoryUrl: z.url().optional(),
     tags: z.array(z.string()).default([]),
@@ -54,9 +65,14 @@ const research = defineCollection({
   schema: z.object({
     ...common,
     publishedAt: z.coerce.date(),
+    updatedAt: z.coerce.date().optional(),
     kind: z.string().default('note'),
+    status: z.enum(['working-paper', 'in-progress', 'published']).default('working-paper'),
+    track: z.string().optional(),
     version: z.string().default('0.1'),
     tags: z.array(z.string()).default([]),
+    relatedProjects: z.array(z.string()).default([]),
+    citationUrls: z.array(z.url()).default([]),
     paperUrl: z.url().optional(),
     codeUrl: z.url().optional(),
   }),

@@ -5,6 +5,8 @@ locale: zh-cn
 translationKey: research-version-numbers
 publishedAt: 2025-12-09
 kind: note
+status: published
+track: '编辑方法'
 version: "1.0"
 tags: [编辑, 写作]
 draft: false

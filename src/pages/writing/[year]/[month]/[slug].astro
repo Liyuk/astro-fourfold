@@ -3,20 +3,81 @@ import { render } from 'astro:content';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import TagList from '../../../../components/blog/TagList.astro';
 import TableOfContents from '../../../../components/blog/TableOfContents.astro';
-import FavoriteButton from '../../../../components/islands/FavoriteButton.astro';
-import CopyLink from '../../../../components/islands/CopyLink.astro';
+import ReadingProgress from '../../../../components/blog/ReadingProgress.astro';
 import PostCard from '../../../../components/blog/PostCard.astro';
-import { getPublishedWriting, writingPath } from '../../../../lib/content';
-export async function getStaticPaths(){
-  const entries=await getPublishedWriting();
-  return entries.map((entry)=>{ const d=entry.data.publishedAt; return {params:{year:String(d.getFullYear()),month:String(d.getMonth()+1).padStart(2,'0'),slug:entry.id.replace(/^.*\//,'').replace(/\.(md|mdx)$/,'')},props:{entry}} });
+import ShareRow from '../../../../components/islands/ShareRow.astro';
+import DiagramLightbox from '../../../../components/islands/DiagramLightbox.astro';
+import Icon from '../../../../components/chrome/Icon.astro';
+import { site } from '../../../../data/site';
+import { ui } from '../../../../data/i18n';
+import {
+  columnPath,
+  formatIsoDate,
+  getPublishedCollection,
+  getPublishedWriting,
+  getRelatedWriting,
+  slugFromId,
+  writingMinutes,
+  writingPath,
+  type Writing,
+} from '../../../../lib/content';
+import { sitePath } from '../../../../lib/urls';
+
+export async function getStaticPaths() {
+  const entries = await getPublishedWriting();
+  return entries.map((entry) => {
+    const d = entry.data.publishedAt;
+    return {
+      params: {
+        year: String(d.getUTCFullYear()),
+        month: String(d.getUTCMonth() + 1).padStart(2, '0'),
+        slug: slugFromId(entry.id),
+      },
+      props: { entry },
+    };
+  });
 }
-const { entry }=Astro.props;
-const { Content, headings }=await render(entry);
-const all=await getPublishedWriting();
-const index=all.findIndex((item)=>item.id===entry.id);
-const previous=all[index+1]; const next=all[index-1];
-const related=all.filter((item)=>item.id!==entry.id && item.data.tags.some((tag:string)=>entry.data.tags.includes(tag))).slice(0,3);
+
+interface Props {
+  entry: Writing;
+}
+
+const t = ui[site.locale];
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+
+const all = await getPublishedWriting();
+const index = all.findIndex((item) => item.id === entry.id);
+const previous = index >= 0 ? all[index + 1] : undefined;
+const next = index > 0 ? all[index - 1] : undefined;
+const related = getRelatedWriting(all, entry, 3);
+
+const columns = await getPublishedCollection('columns');
+const matchedColumn = entry.data.column
+  ? columns.find((col) => col.data.title === entry.data.column)
+  : undefined;
+
+const columnEntries = entry.data.column
+  ? all
+      .filter((item) => item.data.column === entry.data.column)
+      .sort(
+        (a, b) =>
+          (a.data.columnOrder ?? Number.MAX_SAFE_INTEGER) -
+            (b.data.columnOrder ?? Number.MAX_SAFE_INTEGER) ||
+          a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf(),
+      )
+  : [];
+const colIndex = columnEntries.findIndex((item) => item.id === entry.id);
+const columnPrevious = colIndex > 0 ? columnEntries[colIndex - 1] : undefined;
+const columnNext =
+  colIndex >= 0 && colIndex < columnEntries.length - 1 ? columnEntries[colIndex + 1] : undefined;
+
+const canonicalUrl = entry.data.canonical ?? new URL(Astro.url.pathname, Astro.site ?? site.url).toString();
+const minutes = writingMinutes(entry);
+const publishedIso = formatIsoDate(entry.data.publishedAt);
+const updatedIso = entry.data.updatedAt ? formatIsoDate(entry.data.updatedAt) : null;
+
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'BlogPosting',
@@ -24,17 +85,292 @@ const structuredData = {
   description: entry.data.description,
   datePublished: entry.data.publishedAt.toISOString(),
   dateModified: (entry.data.updatedAt ?? entry.data.publishedAt).toISOString(),
-  author: { '@type': 'Person', name: entry.data.author ?? 'Site Author' },
-  mainEntityOfPage: new URL(Astro.url.pathname, Astro.site).toString(),
+  author: {
+    '@type': 'Person',
+    name: site.author.name || entry.data.author || site.name,
+  },
+  mainEntityOfPage: canonicalUrl,
 };
 ---
-<BaseLayout title={`${entry.data.seoTitle ?? entry.data.title} · Fourfold`} description={entry.data.description} canonical={entry.data.canonical} type="article" structuredData={structuredData}>
-  <article class="article narrow">
-    <header><p class="eyebrow">Writing</p><h1>{entry.data.title}</h1><p class="dek">{entry.data.description}</p><div class="meta"><time datetime={entry.data.publishedAt.toISOString()}>发布于 {entry.data.publishedAt.toLocaleDateString('zh-CN')}</time>{entry.data.updatedAt && <> · 更新于 {entry.data.updatedAt.toLocaleDateString('zh-CN')}</>}{entry.data.minutes && <> · {entry.data.minutes} 分钟阅读</>}</div><TagList tags={entry.data.tags}/><div class="actions"><FavoriteButton id={Astro.url.pathname}/><CopyLink url={new URL(Astro.url.pathname, Astro.site).toString()}/></div></header>
-    <TableOfContents headings={headings.filter((h)=>h.depth<=3)}/>
-    <div class="prose"><Content /></div>
+<BaseLayout
+  title={`${entry.data.seoTitle ?? entry.data.title} · ${site.name}`}
+  description={entry.data.description}
+  canonical={entry.data.canonical}
+  image={entry.data.ogImage}
+  type="article"
+  structuredData={structuredData}
+  readTrack={true}
+>
+  <ReadingProgress />
+
+  <article class="article shell">
+    <header class="article-header">
+      <p class="eyebrow">
+        <a class="eyebrow-link" href={sitePath('/writing/')}>{t.writing.eyebrow}</a>
+        {entry.data.column && (
+          <>
+            <span aria-hidden="true">·</span>
+            {matchedColumn ? (
+              <a class="eyebrow-link" href={columnPath(matchedColumn)}>
+                {entry.data.column}
+              </a>
+            ) : (
+              <span>{entry.data.column}</span>
+            )}
+            {entry.data.columnOrder && (
+              <span>第 {String(entry.data.columnOrder).padStart(2, '0')} 篇</span>
+            )}
+          </>
+        )}
+      </p>
+
+      <h1>{entry.data.title}</h1>
+      <p class="lede">{entry.data.description}</p>
+
+      <div class="article-meta meta mono">
+        <span>
+          {t.published}{' '}
+          <time datetime={entry.data.publishedAt.toISOString()}>{publishedIso}</time>
+        </span>
+        {updatedIso && (
+          <span>
+            · {t.updated}{' '}
+            <time datetime={entry.data.updatedAt!.toISOString()}>{updatedIso}</time>
+          </span>
+        )}
+        <span>· {minutes} {t.minutes}</span>
+      </div>
+
+      <TagList tags={entry.data.tags} />
+    </header>
+
+    <div class="article-layout">
+      {tocHeadings.length > 0 && <TableOfContents headings={tocHeadings} />}
+      <div class="prose">
+        <Content />
+      </div>
+    </div>
+
+    <DiagramLightbox />
+
+    <footer class="article-footer">
+      <ShareRow
+        title={entry.data.title}
+        url={canonicalUrl}
+        path={Astro.url.pathname}
+        type="写作"
+        date={publishedIso}
+      />
+    </footer>
   </article>
-  {related.length>0 && <section class="narrow"><div class="section-heading"><h2>相关文章</h2></div><div class="list">{related.map((item)=><PostCard entry={item}/>)}</div></section>}
-  <nav class="post-nav narrow" aria-label="文章导航"><div>{previous && <><span>上一篇</span><a href={writingPath(previous)}>{previous.data.title}</a></>}</div><div>{next && <><span>下一篇</span><a href={writingPath(next)}>{next.data.title}</a></>}</div></nav>
+
+  {(columnPrevious || columnNext) && (
+    <nav class="shell column-pagination" aria-label={entry.data.column ?? '专栏导航'}>
+      <div class="column-pagination-head">
+        <span class="eyebrow">
+          {matchedColumn ? (
+            <a class="eyebrow-link" href={columnPath(matchedColumn)}>{entry.data.column}</a>
+          ) : (
+            entry.data.column
+          )}
+        </span>
+        {colIndex >= 0 && (
+          <span class="meta mono">
+            {colIndex + 1} / {columnEntries.length}
+          </span>
+        )}
+      </div>
+      <div class="post-pagination-grid">
+        <div class="post-pagination-item">
+          {columnPrevious && (
+            <>
+              <span class="meta mono">专栏上一篇</span>
+              <a href={writingPath(columnPrevious)}>
+                <Icon name="arrowLeft" size="sm" />
+                <span>{columnPrevious.data.title}</span>
+              </a>
+            </>
+          )}
+        </div>
+        <div class="post-pagination-item is-next">
+          {columnNext && (
+            <>
+              <span class="meta mono">专栏下一篇</span>
+              <a href={writingPath(columnNext)}>
+                <span>{columnNext.data.title}</span>
+                <Icon name="arrowRight" size="sm" />
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+    </nav>
+  )}
+
+  {related.length > 0 && (
+    <section class="shell article-related">
+      <div class="section-header">
+        <h2>{t.related}</h2>
+      </div>
+      <div class="entry-list">
+        {related.map((item) => <PostCard entry={item} />)}
+      </div>
+    </section>
+  )}
+
+  {(previous || next) && (
+    <nav class="shell post-pagination" aria-label="文章导航">
+      <div class="post-pagination-grid">
+        <div class="post-pagination-item">
+          {previous && (
+            <>
+              <span class="meta mono">{t.previous}</span>
+              <a href={writingPath(previous)}>
+                <Icon name="arrowLeft" size="sm" />
+                <span>{previous.data.title}</span>
+              </a>
+            </>
+          )}
+        </div>
+        <div class="post-pagination-item is-next">
+          {next && (
+            <>
+              <span class="meta mono">{t.next}</span>
+              <a href={writingPath(next)}>
+                <span>{next.data.title}</span>
+                <Icon name="arrowRight" size="sm" />
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+    </nav>
+  )}
 </BaseLayout>
-<style>.article{padding:5rem 0}.article h1{font-size:clamp(2.8rem,7vw,5.4rem);line-height:1;letter-spacing:-.06em;margin:.6rem 0 1.2rem}.dek{font-size:1.25rem;color:var(--muted)}.actions{display:flex;gap:.6rem;margin-top:1.5rem}.post-nav{display:grid;grid-template-columns:1fr 1fr;gap:2rem;border-top:1px solid var(--line);padding-top:2rem;margin-top:4rem}.post-nav div:last-child{text-align:right}.post-nav span{display:block;color:var(--muted);font-size:.8rem}.post-nav a{font-weight:700}@media(max-width:40rem){.post-nav{grid-template-columns:1fr}.post-nav div:last-child{text-align:left}}</style>
+
+<style>
+  .eyebrow-link {
+    text-decoration: none;
+  }
+
+  .eyebrow-link:hover {
+    text-decoration: underline;
+  }
+
+  .article-header {
+    max-width: var(--prose-w);
+    padding-bottom: 1.75rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .article-header h1 {
+    margin: 0.35rem 0 0.85rem;
+    font-size: clamp(2rem, 4.2vw, 3.1rem);
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+  }
+
+  .article-header .lede {
+    margin: 0;
+    font-size: clamp(1.04rem, 1.7vw, 1.2rem);
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.55rem;
+    margin-top: 1rem;
+    font-size: 0.82rem;
+  }
+
+
+
+  .article-footer {
+    max-width: var(--prose-w);
+    margin-top: 2.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .article-footer .share-row {
+    margin-top: 0;
+  }
+
+  .article-related {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .column-pagination {
+    margin-top: 2.5rem;
+    padding: 1.25rem 1.35rem;
+    border: 1px solid var(--band-line);
+    border-radius: var(--radius-md);
+    background: var(--band);
+  }
+
+  .column-pagination-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .column-pagination-head .eyebrow {
+    margin-bottom: 0;
+  }
+
+  .post-pagination {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .post-pagination-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 2rem;
+  }
+
+  .post-pagination-item {
+    display: grid;
+    gap: 0.35rem;
+    align-content: start;
+  }
+
+  .post-pagination-item.is-next {
+    text-align: right;
+    justify-items: end;
+  }
+
+  .post-pagination-item a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 1.04rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .post-pagination-item a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .post-pagination-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .post-pagination-item.is-next {
+      text-align: left;
+      justify-items: start;
+    }
+  }
+</style>

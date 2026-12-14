@@ -1,6 +1,175 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/chrome/Icon.astro';
 import { site } from '../data/site';
+import { ui } from '../data/i18n';
+import { getPublishedCollection, getPublishedWriting } from '../lib/content';
+import { sitePath } from '../lib/urls';
+
+const t = ui[site.locale];
+
+const [writing, columns, projects, research, photos, links] = await Promise.all([
+  getPublishedWriting(),
+  getPublishedCollection('columns'),
+  getPublishedCollection('projects'),
+  getPublishedCollection('research'),
+  getPublishedCollection('photos'),
+  getPublishedCollection('links'),
+]);
+
+const stats = [
+  { label: '公开写作', value: writing.length, href: '/writing/' },
+  { label: '连续专栏', value: columns.length, href: '/columns/' },
+  { label: '实践项目', value: projects.length, href: '/projects/' },
+  { label: '研究笔记', value: research.length, href: '/research/' },
+  { label: '影像系列', value: photos.length, href: '/photos/' },
+  { label: '精选友链', value: links.length, href: '/links/' },
+];
 ---
-<BaseLayout title="关于 · Fourfold"><article class="page narrow"><p class="eyebrow">About</p><h1>你好，我是 {site.author.name}。</h1><p class="lead">{site.author.bio}</p><h2>这个站点是什么</h2><p>A Quiet Publication 是 Fourfold 主题的示例站点，用来展示写作、专栏、项目、研究和影像如何放在同一套静态档案里。Site Author 不是真实人物，页面上的条目都可以删除。</p><h2>公开边界</h2><p>换成你的站点时，把长期方向、授权方式和联系渠道写在这里。公开内容应去掉业务内部数据和他人的隐私。</p><h2>合作</h2><p>如果你提供咨询、顾问或约稿，写清楚适合什么问题，以及如何联系。示例站点故意不填写邮箱，避免一个虚构地址被当成真实联系方式。</p></article></BaseLayout>
-<style>.page{padding:5rem 0}.page h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0 2rem}.page h2{margin-top:3rem;font-size:1.5rem}.page p{max-width:40rem}.lead{font-size:1.5rem;color:var(--muted)}</style>
+<BaseLayout title={`${t.aboutSite} · ${site.name}`} description={site.description}>
+  <header class="page-heading shell">
+    <p class="eyebrow">About</p>
+    <h1>你好，我是 {site.author.name}。</h1>
+    <p class="lede">{site.description}</p>
+  </header>
+
+  <section class="about shell">
+    <div class="about-hero">
+      <p class="section-label">Colophon · 示例作者档案</p>
+      <p class="about-bio">{site.author.bio}</p>
+      <p class="about-note muted">
+        {site.name} 是 Fourfold 主题的示例站点。{site.author.name} 为虚构示例署名，克隆本仓库后可在站点配置中替换为你自己的名称、简介与内容档案。
+      </p>
+    </div>
+
+    <div class="about-grid">
+      <article class="about-card">
+        <h2>出版档案统计</h2>
+        <p class="muted">所有栏目均由静态内容集合在构建期自动汇总：</p>
+        <ul class="about-stats">
+          {stats.map((item) => (
+            <li>
+              <a href={sitePath(item.href)}>
+                <span>{item.label}</span>
+                <span class="mono">{item.value}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </article>
+
+      <article class="about-card">
+        <h2>公开边界与授权</h2>
+        <p>
+          公开记录只保留结构化经验与可复用的判断，不包含未脱敏的业务数据或他人隐私信息。
+        </p>
+        <p>
+          本站示例内容默认采用{' '}
+          <a class="text-link" href={site.license.url} rel="license noopener noreferrer">
+            {site.license.name}
+          </a>{' '}
+          授权；替换为个人站点时，可根据需要在配置文件中调整许可协议。
+        </p>
+      </article>
+
+      <article class="about-card">
+        <h2>合作与联系</h2>
+        <p>
+          如果你希望在这里说明咨询、顾问或约稿边界，建议直接写明擅长解决的问题类型、响应周期与沟通方式。
+        </p>
+        <p class="muted">
+          示例模板刻意未填写联系邮箱，以免虚构地址被误当作真实收件箱；正式启用时可补充公开联络入口。
+        </p>
+      </article>
+
+      <article class="about-card">
+        <h2>主题架构摘要</h2>
+        <p>
+          基于 Astro 静态优先构建，集成写作、专栏、项目、研究、影像与友链六个类型化内容集合，全站路径兼容根路径与子路径（<code>BASE_PATH</code>）部署。
+        </p>
+        <p class="about-links">
+          <a class="text-link" href={sitePath('/start/')}>
+            <span>阅读地图</span>
+            <Icon name="arrowRight" size="sm" />
+          </a>
+          <a class="text-link" href={sitePath('/llms.txt')}>
+            <span>llms.txt</span>
+            <Icon name="arrowRight" size="sm" />
+          </a>
+        </p>
+      </article>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .about {
+    padding-top: 0;
+    padding-bottom: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .about-bio {
+    margin: 0;
+    max-width: 44rem;
+    font-family: var(--display);
+    font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+    line-height: 1.5;
+    color: var(--ink);
+  }
+
+  .about-note {
+    margin: 0.9rem 0 0;
+    max-width: 44rem;
+  }
+
+  .about-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .about-card h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
+  .about-card p {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.65;
+  }
+
+  .about-stats {
+    list-style: none;
+    margin: 0.15rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .about-stats a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.42rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .about-stats a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .about-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: auto;
+    padding-top: 0.25rem;
+  }
+</style>

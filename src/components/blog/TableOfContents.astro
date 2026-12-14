@@ -1,10 +1,170 @@
 ---
-const { headings = [] } = Astro.props;
+import { ui } from '../../data/i18n';
+import { site } from '../../data/site';
+import Icon from '../chrome/Icon.astro';
+
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings?: Heading[];
+  label?: string;
+}
+
+const t = ui[site.locale];
+const { headings = [], label = t.tocLabel } = Astro.props;
+const items = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 ---
-{headings.length > 0 && <details class="toc"><summary>目录</summary><ol>{headings.map((heading: any) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></details>}
+{
+  items.length > 0 && (
+    <aside class="toc-wrap" data-toc-wrap>
+      <button
+        type="button"
+        class="toc-toggle"
+        aria-expanded="false"
+        aria-controls="article-toc-nav"
+        data-toc-toggle
+      >
+        <span>{label}</span>
+        <Icon name="arrowRight" size="sm" />
+      </button>
+      <nav id="article-toc-nav" class="article-toc" aria-label={label} data-toc-nav>
+        <p class="toc-title eyebrow">{label}</p>
+        <ol class="toc-list">
+          {items.map((heading) => (
+            <li class:list={[`toc-depth-${heading.depth}`]} data-toc-item>
+              <a href={`#${heading.slug}`} data-toc-link={heading.slug}>
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </aside>
+  )
+}
+<script>
+  document.querySelectorAll<HTMLElement>('[data-toc-wrap]').forEach((wrap) => {
+    if (wrap.dataset.tocBound === 'true') return;
+    wrap.dataset.tocBound = 'true';
+
+    const toggle = wrap.querySelector<HTMLButtonElement>('[data-toc-toggle]');
+    const links = Array.from(wrap.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+
+    const setOpen = (open: boolean) => {
+      wrap.classList.toggle('is-open', open);
+      toggle?.setAttribute('aria-expanded', String(open));
+    };
+
+    toggle?.addEventListener('click', () => {
+      const next = toggle.getAttribute('aria-expanded') !== 'true';
+      setOpen(next);
+    });
+
+    const targets = links
+      .map((link) => {
+        const slug = link.getAttribute('data-toc-link') ?? '';
+        const target = slug ? document.getElementById(slug) : null;
+        const li = link.closest('li');
+        return target ? { link, li, target } : null;
+      })
+      .filter((item): item is { link: HTMLAnchorElement; li: HTMLLIElement | null; target: HTMLElement } =>
+        Boolean(item),
+      );
+
+    links.forEach((link) => {
+      link.addEventListener('click', () => {
+        if (window.matchMedia('(max-width: 1199px)').matches) {
+          setOpen(false);
+        }
+      });
+    });
+
+    if (targets.length === 0) return;
+
+    let rafId = 0;
+    const syncActive = () => {
+      rafId = 0;
+      const offset = 128;
+      let activeIndex = -1;
+      for (let i = 0; i < targets.length; i += 1) {
+        if (targets[i].target.getBoundingClientRect().top <= offset) {
+          activeIndex = i;
+        } else {
+          break;
+        }
+      }
+      targets.forEach((entry, index) => {
+        const isActive = index === activeIndex;
+        const isPassed = activeIndex > -1 && index < activeIndex;
+        entry.li?.classList.toggle('is-active', isActive);
+        entry.li?.classList.toggle('is-passed', isPassed);
+        entry.link.classList.toggle('is-active', isActive);
+        entry.link.classList.toggle('is-passed', isPassed);
+        if (isActive) {
+          entry.link.setAttribute('aria-current', 'location');
+        } else {
+          entry.link.removeAttribute('aria-current');
+        }
+      });
+    };
+
+    const scheduleSync = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(syncActive);
+      }
+    };
+
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    syncActive();
+  });
+</script>
 <style>
-  .toc { margin:2rem 0; border-block:1px solid var(--line); padding:.8rem 0; color:var(--muted); }
-  .toc summary { cursor:pointer; color:var(--ink); }
-  .toc ol { margin:.8rem 0 0; padding-left:1.3rem; }
-  .toc a { color:inherit; }
+  .toc-toggle {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.65rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper-strong);
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .toc-toggle :global(svg) {
+    transition: transform 0.18s ease;
+  }
+  .toc-wrap.is-open .toc-toggle :global(svg) {
+    transform: rotate(90deg);
+  }
+  .toc-title {
+    margin: 0 0 0.5rem;
+  }
+  .toc-list {
+    margin: 0;
+    padding-left: 0;
+  }
+  .toc-depth-3 {
+    padding-left: 0.75rem;
+    font-size: 0.94em;
+  }
+  @media (max-width: 1199px) {
+    .toc-toggle {
+      display: flex;
+    }
+    .article-toc {
+      display: none;
+      margin-top: 0.5rem;
+    }
+    .toc-wrap.is-open .article-toc {
+      display: block;
+    }
+  }
 </style>

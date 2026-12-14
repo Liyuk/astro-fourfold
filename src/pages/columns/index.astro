@@ -1,9 +1,170 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getPublishedCollection, columnPath } from '../../lib/content';
 import Icon from '../../components/chrome/Icon.astro';
-const columns = (await getPublishedCollection('columns')).sort((a,b)=>a.data.order-b.data.order);
+import { site } from '../../data/site';
+import { columnPath, getPublishedCollection, writingPath } from '../../lib/content';
+
+const columns = (await getPublishedCollection('columns')).sort((a, b) => a.data.order - b.data.order);
 const writing = await getPublishedCollection('writing');
 ---
-<BaseLayout title="专栏 · Fourfold" description="按推荐顺序组织的连续阅读路径。"><header class="page-head container"><p class="eyebrow">Columns</p><h1>把文章连成路径。</h1><p>专栏是作者策划的连续阅读；标签则用于横向探索。</p></header><section class="container cards">{columns.map((column)=><article><p class="eyebrow">Series {String(column.data.order).padStart(2,'0')}</p><h2><a href={columnPath(column)}>{column.data.title}</a></h2><p>{column.data.description}</p><small>{writing.filter((entry)=>entry.data.column===column.data.title).length} 篇 · 按顺序阅读 <Icon name="arrowRight" size="sm" /></small></article>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 3rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.page-head p{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}.cards article{border-top:1px solid var(--line);padding:1.2rem 0 2rem}.cards h2{margin:.2rem 0;font-size:1.6rem}.cards p{color:var(--muted)}.cards small{color:var(--accent)}@media(max-width:42rem){.cards{grid-template-columns:1fr}}</style>
+<BaseLayout title={`专栏 · ${site.name}`} description="按推荐顺序组织的连续阅读路径。">
+  <header class="page-heading shell">
+    <p class="eyebrow">Columns</p>
+    <h1>把文章连成路径。</h1>
+    <p class="lede">专栏是作者策划的连续阅读；标签则用于横向探索。</p>
+  </header>
+
+  <section class="shell">
+    <div class="column-grid">
+      {columns.map((column) => {
+        const chapters = writing
+          .filter((entry) => entry.data.column === column.data.title)
+          .sort(
+            (a, b) =>
+              (a.data.columnOrder ?? Number.MAX_SAFE_INTEGER) -
+                (b.data.columnOrder ?? Number.MAX_SAFE_INTEGER) ||
+              a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf(),
+          );
+        const href = columnPath(column);
+        return (
+          <article class="column-card">
+            <div class="column-card-head">
+              <p class="eyebrow">Series {String(column.data.order).padStart(2, '0')}</p>
+              <span class="meta mono">{chapters.length} 篇</span>
+            </div>
+
+            <h2>
+              <a href={href}>{column.data.title}</a>
+            </h2>
+            <p class="column-card-desc">{column.data.description}</p>
+
+            {chapters.length > 0 && (
+              <ol class="path-thread column-node-strip">
+                {chapters.map((post, idx) => {
+                  const postHref = writingPath(post);
+                  const orderNum = String(post.data.columnOrder ?? idx + 1).padStart(2, '0');
+                  return (
+                    <li data-read-path={postHref}>
+                      <a href={postHref}>
+                        <span class="thread-node" aria-hidden="true"></span>
+                        <span class="mono column-node-index">{orderNum}</span>
+                        <span class="column-node-title">{post.data.title}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            <div class="column-card-foot">
+              <a class="text-link" href={href}>
+                <span>按顺序阅读</span>
+                <Icon name="arrowRight" size="sm" />
+              </a>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .column-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.4rem 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .column-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: 0 8px 24px rgba(var(--shadow-rgb), 0.05);
+  }
+
+  .column-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .column-card-head .eyebrow {
+    margin-bottom: 0;
+  }
+
+  .column-card h2 {
+    margin: 0;
+    font-size: 1.45rem;
+    line-height: 1.25;
+  }
+
+  .column-card h2 a {
+    text-decoration: none;
+    color: var(--ink);
+  }
+
+  .column-card h2 a:hover {
+    color: var(--accent);
+  }
+
+  .column-card-desc {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .column-node-strip {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .column-node-strip li {
+    position: relative;
+  }
+
+  .column-node-strip a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    transition: color 0.15s ease;
+  }
+
+  .column-node-strip a:hover,
+  .column-node-strip li.is-read a {
+    color: var(--ink);
+  }
+
+  .column-node-strip .thread-node {
+    position: absolute;
+    left: -1.35rem;
+    top: 0.42rem;
+  }
+
+  .column-node-index {
+    color: var(--accent);
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+
+  .column-node-title {
+    min-width: 0;
+  }
+
+  .column-card-foot {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+</style>

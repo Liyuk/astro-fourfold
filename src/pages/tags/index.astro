@@ -1,8 +1,88 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { site } from '../../data/site';
+import { ui } from '../../data/i18n';
+import {
+  getAllPublishedTags,
+  getPublishedCollection,
+  getPublishedWriting,
+  tagSlug,
+} from '../../lib/content';
 import { sitePath } from '../../lib/urls';
-import { getPublishedWriting, getTags, tagSlug } from '../../lib/content';
-const writing=await getPublishedWriting(); const tags=getTags(writing);
+
+const t = ui[site.locale];
+
+const [writing, projects, research] = await Promise.all([
+  getPublishedWriting(),
+  getPublishedCollection('projects'),
+  getPublishedCollection('research'),
+]);
+
+const tags = getAllPublishedTags([...writing, ...projects, ...research]);
 ---
-<BaseLayout title="标签 · Fourfold" description="按主题横向探索文章。"><header class="page-head container"><p class="eyebrow">Tags</p><h1>从一个词开始。</h1><p>共 {tags.length} 个主题入口。</p></header><div class="container tag-cloud">{tags.map(([tag,count])=><a href={sitePath(`/tags/${tagSlug(tag)}/`)}>#{tag} <sup>{count}</sup></a>)}</div></BaseLayout>
-<style>.page-head{padding:5rem 0 2rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.page-head p{color:var(--muted)}.tag-cloud{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;border-top:1px solid var(--line);padding-top:2rem}.tag-cloud a{font-size:1.2rem;color:var(--accent)}.tag-cloud sup{font-size:.7em;color:var(--muted)}</style>
+<BaseLayout title={`${t.tags} · ${site.name}`} description="按主题横向探索全站写作、项目与研究。">
+  <header class="page-heading shell">
+    <p class="eyebrow">Tags</p>
+    <h1>从一个词开始。</h1>
+    <p class="lede">
+      共 {tags.length} 个主题标签，串联公开的写作、项目与研究条目。
+    </p>
+  </header>
+
+  <section class="taxonomy-grid shell" aria-label={t.tags}>
+    {tags.map(([tag, count]) => (
+      <a class="taxonomy-card" href={sitePath(`/tags/${tagSlug(tag)}/`)}>
+        <span class="taxonomy-name">#{tag}</span>
+        <span class="taxonomy-count mono">{count}</span>
+      </a>
+    ))}
+  </section>
+</BaseLayout>
+
+<style>
+  .taxonomy-grid {
+    padding-top: 1.5rem;
+    padding-bottom: clamp(3rem, 6vw, 4.5rem);
+    border-top: 1px solid var(--line);
+  }
+
+  .taxonomy-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.95rem 1.15rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .taxonomy-card:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .taxonomy-name {
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .taxonomy-card:hover .taxonomy-name {
+    color: var(--accent-strong);
+  }
+
+  .taxonomy-count {
+    padding: 0.12rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--paper-strong);
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .taxonomy-card:hover .taxonomy-count {
+    background: var(--paper);
+    color: var(--accent-strong);
+  }
+</style>

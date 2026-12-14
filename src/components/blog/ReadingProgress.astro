@@ -1,0 +1,30 @@
+---
+---
+<div class="reading-progress" aria-hidden="true" data-reading-progress-bar></div>
+<script>
+  const track = document.querySelector<HTMLElement>('[data-reading-progress-bar]');
+  if (track) {
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const target = document.querySelector<HTMLElement>('article, .article');
+      const doc = document.documentElement;
+      const end = target
+        ? Math.max(0, target.offsetTop + target.offsetHeight - window.innerHeight)
+        : Math.max(0, doc.scrollHeight - window.innerHeight);
+      const progress =
+        end <= 0 ? (window.scrollY > 0 ? 1 : 0) : Math.min(1, Math.max(0, window.scrollY / end));
+      const value = progress.toFixed(4);
+      track.style.setProperty('--progress', value);
+      track.style.transform = `scaleX(${value})`;
+    };
+    const schedule = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(update);
+      }
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+  }
+</script>

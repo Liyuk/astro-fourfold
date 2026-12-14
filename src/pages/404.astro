@@ -1,7 +1,57 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { sitePath } from '../lib/urls';
 import Icon from '../components/chrome/Icon.astro';
+import { site } from '../data/site';
+import { ui } from '../data/i18n';
+import { sitePath } from '../lib/urls';
+
+const t = ui[site.locale];
 ---
-<BaseLayout title="404 · A Quiet Publication"><section class="not-found narrow"><p class="eyebrow">404</p><h1>这页暂时不存在。</h1><p><a href={sitePath('/')}>回到首页 <Icon name="arrowRight" size="sm" /></a></p></section></BaseLayout>
-<style>.not-found{padding:8rem 0}.not-found h1{font-size:clamp(3rem,9vw,7rem);line-height:.9;letter-spacing:-.07em}</style>
+<BaseLayout title={`${t.notFound.eyebrow} · ${site.name}`} description={t.notFound.description} noindex={true}>
+  <section class="page-heading shell not-found">
+    <div class="not-found-path">
+      <p class="eyebrow">{t.notFound.eyebrow}</p>
+      <svg class="broken-thread" viewBox="0 0 160 12" width="160" height="12" fill="none" aria-hidden="true">
+        <path d="M0 6 H96 M112 6 H148" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        <circle cx="148" cy="6" r="3.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.5" />
+      </svg>
+      <h1>{t.notFound.title}</h1>
+      <p class="lede">{t.notFound.description}</p>
+      <div class="not-found-actions">
+        <a class="btn btn-primary" href={sitePath('/')}>
+          <Icon name="arrowLeft" size="sm" />
+          <span>{t.notFound.backHome}</span>
+        </a>
+        <a class="btn btn-secondary" href={sitePath('/search/')}>
+          <Icon name="search" size="sm" />
+          <span>{t.notFound.goSearch}</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found {
+    padding-block: clamp(4rem, 10vw, 7rem);
+  }
+
+  .not-found-path {
+    max-width: 44rem;
+  }
+
+  .broken-thread {
+    display: block;
+    border-left: 0;
+    padding-left: 0;
+    margin: 0.45rem 0 1rem;
+    color: var(--line-strong);
+  }
+
+  .not-found-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+  }
+</style>

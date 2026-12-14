@@ -5,14 +5,17 @@ locale: zh-cn
 translationKey: research-small-search-index
 publishedAt: 2026-05-06
 kind: preprint
+status: in-progress
+track: '检索与索引'
 version: "0.3"
 tags: [搜索, 架构]
+relatedProjects: [reading-index]
 paperUrl: https://docs.astro.build/en/guides/content-collections/
 codeUrl: https://github.com/Liyuk/astro-fourfold
 draft: false
 ---
 
-当前搜索不是一个服务。构建期把已发布文章导出成 `/search-index.json`，页面再用查询词在浏览器里过滤，并把查询同步到 `?q=`。
+当前搜索不是一个服务。构建期把已发布的写作、项目与研究导出成 `/search-index.json`，页面再用查询词在浏览器里过滤，并把查询同步到 `?q=`。
 
 ## 这个版本故意不做的事
 

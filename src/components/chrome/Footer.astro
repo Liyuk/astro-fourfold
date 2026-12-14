@@ -1,21 +1,149 @@
 ---
 import { site } from '../../data/site';
+import { ui } from '../../data/i18n';
 import { sitePath } from '../../lib/urls';
 import Icon from './Icon.astro';
+
+const t = ui[site.locale];
+const year = new Date().getFullYear();
 ---
-<footer class="site-footer container">
-  <div><strong>{site.name}</strong><p>{site.author.bio}</p></div>
-  <div class="footer-links">
-    {site.social.map((item) => <a href={item.href} rel="me">{item.label} <Icon name="arrowUpRight" size="sm" /></a>)}
-    {site.author.email && <a href={`mailto:${site.author.email}`}>Email <Icon name="arrowUpRight" size="sm" /></a>}
-    {site.features.rss && <a href={sitePath('/rss.xml')}>RSS</a>}
+<footer class="site-footer">
+  <div class="shell footer-grid">
+    <div class="footer-colophon">
+      <a class="footer-brand" href={sitePath('/')}>
+        {site.name}
+      </a>
+      <p class="footer-bio">{site.author.bio}</p>
+      <p class="footer-meta">
+        <span>© {year} {site.author.name} · {site.name}</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href={site.license.url} rel="license">{site.license.name}</a>
+      </p>
+    </div>
+
+    <div class="footer-elsewhere">
+      <p class="footer-heading">{t.footer.elsewhere}</p>
+      <ul class="footer-links">
+        {site.social.map((item) => (
+          <li>
+            <a href={item.href} rel="me noopener noreferrer">
+              {item.label} <Icon name="arrowUpRight" size="sm" />
+            </a>
+          </li>
+        ))}
+        {site.author.email && (
+          <li>
+            <a href={`mailto:${site.author.email}`}>
+              Email <Icon name="arrowUpRight" size="sm" />
+            </a>
+          </li>
+        )}
+        <li>
+          <a href={sitePath('/links/')}>{t.links}</a>
+        </li>
+        {site.features.favorites && (
+          <li>
+            <a href={sitePath('/favorites/')}>{t.favorites}</a>
+          </li>
+        )}
+        {site.features.rss && (
+          <li>
+            <a href={sitePath('/rss.xml')}>
+              <Icon name="rss" size="sm" /> {t.footer.rss}
+            </a>
+          </li>
+        )}
+        <li>
+          <a href={sitePath('/llms.txt')}>{t.footer.llms}</a>
+        </li>
+      </ul>
+    </div>
   </div>
-  <small>© {new Date().getFullYear()} {site.author.name} · <a href={site.license.url}>{site.license.name}</a></small>
 </footer>
+
 <style>
-  .site-footer { display:grid; grid-template-columns:2fr 1fr auto; gap:2rem; border-top:1px solid var(--line); margin-top:6rem; padding:2rem 0 3rem; color:var(--muted); font-size:.88rem; }
-  .site-footer p { max-width:28rem; margin:.4rem 0 0; }
-  .footer-links { display:flex; flex-direction:column; gap:.35rem; }
-  .site-footer a { color:inherit; }
-  @media (max-width: 42rem) { .site-footer { grid-template-columns:1fr; margin-top:4rem; } }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 2rem 3rem;
+    align-items: start;
+  }
+
+  .footer-brand {
+    display: inline-block;
+    font-family: var(--display);
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration: none;
+    letter-spacing: -0.02em;
+  }
+
+  .footer-brand:hover {
+    color: var(--accent);
+  }
+
+  .footer-bio {
+    margin: 0.55rem 0 0;
+    max-width: 34rem;
+    line-height: 1.6;
+  }
+
+  .footer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 1rem 0 0;
+    font-size: 0.82rem;
+    color: var(--faint);
+  }
+
+  .footer-meta a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .footer-meta a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .footer-heading {
+    margin: 0 0 0.7rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .footer-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 1.5rem;
+  }
+
+  .footer-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .footer-links a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 720px) {
+    .footer-grid {
+      grid-template-columns: 1fr;
+      gap: 1.75rem;
+    }
+  }
 </style>

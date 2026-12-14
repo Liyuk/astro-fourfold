@@ -6,6 +6,7 @@ translationKey: project-field-notes
 publishedAt: 2025-09-15
 status: paused
 type: experiment
+highlight: '图文结构实验'
 tags: [影像, 写作]
 draft: false
 ---

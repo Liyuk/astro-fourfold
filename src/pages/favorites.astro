@@ -1,25 +1,183 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../data/site';
+import { ui } from '../data/i18n';
+import { sitePath } from '../lib/urls';
+
+const t = ui[site.locale];
 ---
-<BaseLayout title="收藏 · Fourfold"><section class="favorites narrow"><p class="eyebrow">Favorites</p><h1>留住想再读的。</h1><p class="muted">收藏只保存在当前浏览器，不需要账号，也不会上传。</p><div id="favorites-list"></div><button id="clear" hidden>清空全部</button></section></BaseLayout>
+<BaseLayout title={`${t.favorites} · ${site.name}`} description={t.favoritesPage.description}>
+  <header class="page-heading shell">
+    <p class="eyebrow">{t.favoritesPage.eyebrow}</p>
+    <h1>{t.favoritesPage.title}</h1>
+    <p class="lede">{t.favoritesPage.description}</p>
+  </header>
+
+  <section
+    class="favorites-shell shell"
+    data-remove-label={t.favoritesPage.remove}
+  >
+    <div class="favorites-toolbar">
+      <p id="favorites-count" class="mono muted" role="status" aria-live="polite" aria-atomic="true">
+        暂无本地收藏
+      </p>
+      <button id="clear" type="button" class="btn btn-secondary" hidden>
+        {t.favoritesPage.clearAll}
+      </button>
+    </div>
+
+    <div id="favorites-list" class="favorites-list" hidden></div>
+
+    <div id="favorites-empty" class="favorites-empty">
+      <p>{t.favoritesPage.empty}</p>
+      <p class="favorites-empty-links">
+        <a class="text-link" href={sitePath('/writing/')}>浏览全部写作</a>
+        <span class="faint" aria-hidden="true">·</span>
+        <a class="text-link" href={sitePath('/projects/')}>查看项目</a>
+        <span class="faint" aria-hidden="true">·</span>
+        <a class="text-link" href={sitePath('/research/')}>查看研究</a>
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
 <script>
-  const root=document.querySelector<HTMLElement>('#favorites-list');
-  const clear=document.querySelector<HTMLButtonElement>('#clear');
-  const key='fourfold-favorites';
-  const render=()=>{
-    let ids: string[]=[];
-    try { const value=JSON.parse(localStorage.getItem(key)||'[]'); if(Array.isArray(value)) ids=value.filter((id): id is string => typeof id === 'string' && id.startsWith('/')); } catch {}
-    if(root) {
-      root.replaceChildren();
-      if(ids.length) {
-        ids.forEach((id)=>{ const paragraph=document.createElement('p'); paragraph.className='saved'; const link=document.createElement('a'); link.href=id; link.textContent=id; paragraph.append(link); root.append(paragraph); });
-      } else {
-        const empty=document.createElement('p'); empty.className='empty'; empty.textContent='还没有收藏。打开一篇文章，点击“收藏”即可。'; root.append(empty);
-      }
+  import { clearFavorites, getFavorites, removeFavorite } from '../lib/favorites';
+
+  const container = document.querySelector<HTMLElement>('.favorites-shell');
+  const listEl = document.querySelector<HTMLElement>('#favorites-list');
+  const emptyEl = document.querySelector<HTMLElement>('#favorites-empty');
+  const countEl = document.querySelector<HTMLElement>('#favorites-count');
+  const clearBtn = document.querySelector<HTMLButtonElement>('#clear');
+  const removeLabel = container?.dataset.removeLabel || '移除';
+
+  const render = () => {
+    const items = getFavorites();
+
+    if (countEl) {
+      countEl.textContent = items.length > 0 ? `共 ${items.length} 条收藏` : '暂无本地收藏';
     }
-    clear?.toggleAttribute('hidden',!ids.length);
+
+    if (clearBtn) {
+      clearBtn.hidden = items.length === 0;
+    }
+
+    if (emptyEl) {
+      emptyEl.hidden = items.length > 0;
+    }
+
+    if (!listEl) return;
+    listEl.replaceChildren();
+    listEl.hidden = items.length === 0;
+
+    items.forEach((item) => {
+      const row = document.createElement('article');
+      row.className = 'favorites-item';
+
+      const main = document.createElement('div');
+      main.className = 'favorites-item-main';
+
+      const link = document.createElement('a');
+      link.className = 'favorites-title';
+      link.href = item.path;
+      link.textContent = item.title;
+      main.append(link);
+
+      if (item.type || item.date) {
+        const meta = document.createElement('div');
+        meta.className = 'favorites-item-meta';
+
+        if (item.type) {
+          const badge = document.createElement('span');
+          badge.className = 'favorites-type';
+          badge.textContent = item.type;
+          meta.append(badge);
+        }
+
+        if (item.date) {
+          const time = document.createElement('time');
+          time.className = 'mono muted';
+          time.dateTime = item.date;
+          time.textContent = item.date;
+          meta.append(time);
+        }
+
+        main.append(meta);
+      }
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'favorites-remove';
+      removeBtn.textContent = removeLabel;
+      removeBtn.setAttribute('aria-label', `${removeLabel} ${item.title}`);
+      removeBtn.addEventListener('click', () => {
+        removeFavorite(item.path);
+        render();
+      });
+
+      row.append(main, removeBtn);
+      listEl.append(row);
+    });
   };
-  clear?.addEventListener('click',()=>{try { localStorage.removeItem(key); } catch {} render()});
+
+  clearBtn?.addEventListener('click', () => {
+    clearFavorites();
+    render();
+  });
+
+  window.addEventListener('storage', render);
   render();
 </script>
-<style>.favorites{padding:5rem 0}.favorites h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.empty{border-block:1px solid var(--line);padding:2rem 0;color:var(--muted)}.saved{border-bottom:1px solid var(--line);padding:1rem 0}.saved a{color:var(--accent)}button{border:1px solid var(--line);background:none;padding:.5rem .8rem;cursor:pointer}</style>
+
+<style>
+  .favorites-shell {
+    padding-bottom: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .favorites-item-main {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .favorites-title {
+    font-family: var(--display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+    line-height: 1.35;
+  }
+
+  .favorites-title:hover {
+    color: var(--accent);
+  }
+
+  .favorites-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.82rem;
+  }
+
+  .favorites-type {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--band-line);
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+  }
+
+  .favorites-empty-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+</style>

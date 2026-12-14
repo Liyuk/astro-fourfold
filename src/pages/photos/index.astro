@@ -1,9 +1,132 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/chrome/Icon.astro';
+import { ui } from '../../data/i18n';
+import { site, type Locale } from '../../data/site';
 import { getPublishedCollection, photoPath } from '../../lib/content';
 import { assetPath } from '../../lib/urls';
-import Icon from '../../components/chrome/Icon.astro';
-const entries=(await getPublishedCollection('photos')).sort((a,b)=>a.data.order-b.data.order);
+
+const locale: Locale = site.locale;
+const t = ui[locale];
+const entries = (await getPublishedCollection('photos')).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+const pageTitle = (locale as string) === 'en' ? `Photos · ${site.name}` : `影像 · ${site.name}`;
 ---
-<BaseLayout title="影像 · Fourfold" description="精选影像与现场笔记。"><header class="page-head container"><p class="eyebrow">Photos</p><h1>一些现场。</h1><p>精选系列，而不是无限流。</p></header><section class="container galleries">{entries.map((entry)=><a href={photoPath(entry)}><div class="cover">{entry.data.cover ? <img src={assetPath(entry.data.cover)} alt={entry.data.title} /> : <span><Icon name="close" size="lg" /></span>}</div><h2>{entry.data.title}</h2><p>{entry.data.description}</p><small>{entry.data.photos.length} 张</small></a>)}</section></BaseLayout>
-<style>.page-head{padding:5rem 0 3rem}.page-head h1{font-size:clamp(3rem,8vw,6rem);line-height:.95;letter-spacing:-.07em;margin:.5rem 0}.page-head p{color:var(--muted)}.galleries{display:grid;grid-template-columns:repeat(2,1fr);gap:2rem}.galleries a{text-decoration:none}.cover{aspect-ratio:1.6;background:var(--soft);overflow:hidden}.cover img{width:100%;height:100%;object-fit:cover}.cover span{display:grid;place-items:center;height:100%;font-size:4rem;color:var(--accent)}.galleries h2{margin:.7rem 0 .1rem;font-size:1.5rem}.galleries p{color:var(--muted);margin:0}.galleries small{color:var(--accent)}@media(max-width:42rem){.galleries{grid-template-columns:1fr}}</style>
+<BaseLayout title={pageTitle} description={t.photos.description}>
+  <header class="page-heading shell">
+    <p class="eyebrow">{t.photos.eyebrow}</p>
+    <h1>{t.photos.title}</h1>
+    <p class="lede">{t.photos.description}</p>
+  </header>
+
+  <section class="shell gallery-section">
+    <div class="gallery-masonry">
+      {entries.map((entry, index) => {
+        const coverSrc = entry.data.cover ?? entry.data.photos[0]?.src;
+        return (
+          <a class="gallery-card" href={photoPath(entry)}>
+            <figure class="gallery-card-figure">
+              {coverSrc ? (
+                <img
+                  src={assetPath(coverSrc)}
+                  alt={entry.data.title}
+                  loading={index < 3 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              ) : (
+                <div class="gallery-card-placeholder" aria-hidden="true">
+                  <Icon name="grid" size="lg" />
+                </div>
+              )}
+            </figure>
+            <div class="gallery-card-body">
+              <span class="gallery-card-count mono">{t.photos.count(entry.data.photos.length)}</span>
+              <h2>{entry.data.title}</h2>
+              <p>{entry.data.description}</p>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .gallery-section {
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .gallery-card {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    overflow: hidden;
+    text-decoration: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  }
+
+  .gallery-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: 0 8px 24px rgba(var(--shadow-rgb), 0.06);
+  }
+
+  .gallery-card-figure {
+    margin: 0;
+    aspect-ratio: 16 / 10;
+    background: var(--paper-strong);
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+  }
+
+  .gallery-card-figure img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+  }
+
+  .gallery-card:hover .gallery-card-figure img {
+    transform: scale(1.02);
+  }
+
+  .gallery-card-placeholder {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    color: var(--accent);
+    background: var(--band);
+  }
+
+  .gallery-card-body {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1.05rem 1.2rem 1.2rem;
+  }
+
+  .gallery-card-count {
+    color: var(--accent);
+    font-size: 0.76rem;
+  }
+
+  .gallery-card-body h2 {
+    margin: 0;
+    font-size: 1.28rem;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+
+  .gallery-card:hover .gallery-card-body h2 {
+    color: var(--accent);
+  }
+
+  .gallery-card-body p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+</style>

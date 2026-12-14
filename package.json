@@ -1,7 +1,25 @@
 {
   "name": "astro-fourfold",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "A static-first editorial personal publication theme for Astro with dual color palettes (Editorial Emerald & Classic Warm Paper), writing cadence, columns, projects showcase, research directory, photo essays, search, favorites, RSS, and /llms.txt.",
   "homepage": "https://liyuk.github.io/astro-fourfold/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Liyuk/astro-fourfold.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Liyuk/astro-fourfold/issues"
+  },
+  "keywords": [
+    "astro",
+    "astro-theme",
+    "astro-starter",
+    "blog",
+    "personal-website",
+    "static-site",
+    "github-pages",
+    "markdown"
+  ],
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -9,7 +27,7 @@
     "dev": "astro dev",
     "start": "astro dev",
     "check": "npm test && npm run validate:content && astro check",
-    "test": "node --test scripts/validate-content.test.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "validate:content": "node scripts/validate-content.mjs",
     "build": "npm run validate:content && astro check && astro build",
     "preview": "astro preview"
