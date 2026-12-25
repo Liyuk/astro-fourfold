@@ -34,8 +34,8 @@
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",
-    "@astrojs/sitemap": "^3.7.7",
-    "astro": "^7.5.0",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.3",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
